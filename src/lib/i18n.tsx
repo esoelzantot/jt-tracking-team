@@ -163,6 +163,8 @@ const dict = {
   importDone: { en: "Import complete", ar: "تم الاستيراد" },
   warnings: { en: "Warnings", ar: "تنبيهات" },
   export: { en: "Export Excel", ar: "تصدير Excel" },
+  exporting: { en: "Preparing file…", ar: "بنجهّز الملف…" },
+  exported: { en: "Excel file downloaded", ar: "تم تحميل ملف الـ Excel" },
   bulkAssign: { en: "Assign selected to", ar: "تعيين المحدد لـ" },
   selected: { en: "selected", ar: "محدد" },
   topBranches: { en: "Busiest branches", ar: "أكتر الفروع شغل" },

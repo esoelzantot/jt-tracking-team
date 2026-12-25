@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, FileSpreadsheet, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { Modal } from "@/components/ui";
@@ -19,6 +19,7 @@ export function AgentsManager({ notify }: { notify: (m: string) => void }) {
   const store = useStore();
   const [editing, setEditing] = useState<(Agent & { originalId?: string }) | null>(null);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const areas = [...new Set(store.branches.map((b) => b.area).filter(Boolean))];
 
   const [distribute, setDistribute] = useState<DistributeTarget | null>(null);
@@ -91,11 +92,29 @@ export function AgentsManager({ notify }: { notify: (m: string) => void }) {
     notify(t("saved"));
   };
 
+  const exportExcel = async () => {
+    setExporting(true);
+    try {
+      // Loaded on demand: the Excel library is large and only needed here.
+      const { downloadAgentsWorkbook } = await import("@/lib/exportAgents");
+      await downloadAgentsWorkbook({ clients: store.clients, agents: store.agents, branches: store.branches });
+      notify(t("exported"));
+    } catch (e) {
+      notify(`${t("error")}: ${(e as Error).message}`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const statuses: AgentStatus[] = ["active", "leave", "off"];
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <button onClick={exportExcel} disabled={exporting || !store.agents.length} className="btn btn-soft">
+          {exporting ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
+          {exporting ? t("exporting") : t("export")}
+        </button>
         <button onClick={() => setEditing({ ...blank })} className="btn btn-primary">
           <Plus className="size-4" />
           {t("add")}
