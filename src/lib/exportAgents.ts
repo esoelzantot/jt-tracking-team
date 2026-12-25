@@ -5,12 +5,12 @@ const RED = "FFE3222B";
 const RED_DARK = "FFA50F17";
 const RED_SOFT = "FFFFF1F1";
 const INK = "FF1B1B1F";
-const INK_2 = "FF5A5A66";
+const INK_2 = "FF44444E";
 const LINE = "FFE4E2E6";
 const ZEBRA = "FFFAF9F8";
 const WHITE = "FFFFFFFF";
-/** Ships with Windows/Office and covers Arabic + Latin, so the file looks the same everywhere. */
-const FONT = "Segoe UI";
+/** Formal, clear in Arabic and Latin, and present on Windows, macOS and Office, so the file looks the same everywhere. */
+const FONT = "Arial";
 
 const SUMMARY = "ملخص الإيجنتس";
 const DETAILS = "الفروع والعملاء";
@@ -34,7 +34,7 @@ function style(
   cell: Cell,
   o: { size?: number; bold?: boolean; color?: string; bg?: string; h?: "right" | "left" | "center"; wrap?: boolean; ltr?: boolean; border?: Partial<Borders> },
 ) {
-  cell.font = { name: FONT, size: o.size ?? 11, bold: o.bold ?? false, color: { argb: o.color ?? INK } };
+  cell.font = { name: FONT, size: o.size ?? 12, bold: o.bold ?? false, color: { argb: o.color ?? INK } };
   cell.alignment = {
     vertical: "middle",
     horizontal: o.h ?? "right",
@@ -55,9 +55,9 @@ function banner(ws: Worksheet, lastCol: number, title: string, subtitle: string,
   ws.getRow(4).height = 20;
   ws.getRow(5).height = 12;
   ws.getCell(3, 2).value = title;
-  style(ws.getCell(3, 2), { size: 20, bold: true });
+  style(ws.getCell(3, 2), { size: 22, bold: true });
   ws.getCell(4, 2).value = subtitle;
-  style(ws.getCell(4, 2), { size: 10, color: INK_2 });
+  style(ws.getCell(4, 2), { size: 12, color: INK_2 });
   if (logoId !== undefined) {
     // Column positions count from the right in an RTL sheet; push the logo to the far (left) edge.
     const colPx = (ws.getColumn(lastCol).width ?? 10) * 7 + 5;
@@ -131,7 +131,7 @@ export async function buildAgentsWorkbook(data: Dataset, opts: { logo?: ArrayBuf
   ["الفرع", "المنطقة", "م", "اسم العميل", "كود العميل"].forEach((h, i) => {
     const cell = wd.getCell(r, i + 2);
     cell.value = h;
-    style(cell, { bold: true, size: 10, color: INK_2, h: i === 2 ? "center" : "right", border: { bottom: { style: "medium", color: { argb: RED } } } });
+    style(cell, { bold: true, size: 13, color: INK_2, h: i === 2 ? "center" : "right", border: { bottom: { style: "medium", color: { argb: RED } } } });
   });
   wd.getRow(r).height = 24;
   wd.views = [{ rightToLeft: true, showGridLines: false, state: "frozen", ySplit: r, topLeftCell: `A${r + 1}` }];
@@ -152,7 +152,7 @@ export async function buildAgentsWorkbook(data: Dataset, opts: { logo?: ArrayBuf
     wd.getCell(r, 4).value = `عدد الفروع: ${held.length}     |     عدد العملاء: ${clients.length}`;
     wd.getCell(r, 6).value = STATUS[agent.status].label;
     for (let c = 2; c <= 6; c++) {
-      style(wd.getCell(r, c), { bold: true, size: c === 2 ? 13 : 11, color: WHITE, bg: RED, ltr: c === 3 || (c === 2 && isLtr(agent.name)), h: c === 6 ? "center" : "right", wrap: false });
+      style(wd.getCell(r, c), { bold: true, size: c === 2 ? 14 : 13, color: WHITE, bg: RED, ltr: c === 3 || (c === 2 && isLtr(agent.name)), h: c === 6 ? "center" : "right", wrap: false });
     }
     wd.getCell(r, 2).alignment = { ...wd.getCell(r, 2).alignment, shrinkToFit: true };
     r++;
@@ -165,7 +165,7 @@ export async function buildAgentsWorkbook(data: Dataset, opts: { logo?: ArrayBuf
       const rows: (Client | null)[] = g.clients.length ? g.clients : [null];
       rows.forEach((c, i) => {
         const row = wd.getRow(r);
-        row.height = 21;
+        row.height = 23;
         row.outlineLevel = 1;
         const lastOfGroup = i === rows.length - 1;
         const border: Partial<Borders> = lastOfGroup ? { bottom: { style: "thin", color: { argb: "FFC9C6CC" } } } : hair;
@@ -176,11 +176,11 @@ export async function buildAgentsWorkbook(data: Dataset, opts: { logo?: ArrayBuf
         } else {
           wd.getCell(r, 5).value = "لا يوجد عملاء";
         }
-        style(wd.getCell(r, 4), { size: 10, color: INK_2, bg, h: "center", border });
+        style(wd.getCell(r, 4), { size: 11, color: INK_2, bg, h: "center", border });
         style(wd.getCell(r, 5), { bg, border, color: c ? INK : INK_2, ltr: !!c && isLtr(c.name) });
         style(wd.getCell(r, 6), { bg, border, ltr: true });
         style(wd.getCell(r, 2), { bold: true, color: RED_DARK, bg: RED_SOFT, ltr: isLtr(g.name), border });
-        style(wd.getCell(r, 3), { size: 10, color: INK_2, bg: RED_SOFT, ltr: isLtr(g.area), border });
+        style(wd.getCell(r, 3), { size: 11, color: INK_2, bg: RED_SOFT, ltr: isLtr(g.area), border });
         r++;
       });
       wd.getCell(start, 2).value = g.name;
@@ -196,7 +196,7 @@ export async function buildAgentsWorkbook(data: Dataset, opts: { logo?: ArrayBuf
   printSetup(wd, `${detailHead}:${detailHead}`);
 
   // ================================================================ summary
-  ws.columns = [{ width: 2 }, { width: 6 }, { width: 38 }, { width: 14 }, { width: 18 }, { width: 13 }, { width: 14 }, { width: 15 }, { width: 68 }, { width: 2 }];
+  ws.columns = [{ width: 2 }, { width: 6 }, { width: 38 }, { width: 14 }, { width: 22 }, { width: 13 }, { width: 14 }, { width: 15 }, { width: 74 }, { width: 2 }];
   r = banner(ws, 9, "تقرير الإيجنتس", `J&T Express  ·  Tracking Team  ·  تاريخ التقرير: ${date}`, logoId);
 
   // key figures
@@ -214,7 +214,7 @@ export async function buildAgentsWorkbook(data: Dataset, opts: { logo?: ArrayBuf
     for (let c = from; c <= to; c++) {
       const sides: Partial<Borders> = { ...(c === from ? { left: gap } : {}), ...(c === to ? { right: gap } : {}) };
       style(ws.getCell(r, c), { size: 22, bold: true, color: RED, h: "center", bg: RED_SOFT, border: sides });
-      style(ws.getCell(r + 1, c), { size: 10, bold: true, color: INK_2, h: "center", bg: RED_SOFT, border: { ...sides, bottom: { style: "medium", color: { argb: RED } } } });
+      style(ws.getCell(r + 1, c), { size: 13, bold: true, color: INK_2, h: "center", bg: RED_SOFT, border: { ...sides, bottom: { style: "medium", color: { argb: RED } } } });
     }
     ws.getCell(r, from).value = value;
     ws.getCell(r + 1, from).value = label;
@@ -225,7 +225,7 @@ export async function buildAgentsWorkbook(data: Dataset, opts: { logo?: ArrayBuf
   }
   if (unassigned) {
     ws.getCell(r, 9).value = `ملحوظة: ${unassigned} عميل بدون أكونت مانجر غير مدرجين في التقرير.`;
-    style(ws.getCell(r, 9), { size: 10, color: INK_2, wrap: true });
+    style(ws.getCell(r, 9), { size: 12, color: INK_2, wrap: true });
   }
   r += 2;
   ws.getRow(r).height = 14;
@@ -235,7 +235,7 @@ export async function buildAgentsWorkbook(data: Dataset, opts: { logo?: ArrayBuf
   ["م", "اسم الإيجنت", "الكود", "المنطقة", "الحالة", "عدد الفروع", "عدد العملاء", "الفروع"].forEach((h, i) => {
     const cell = ws.getCell(r, i + 2);
     cell.value = h;
-    style(cell, { bold: true, color: WHITE, bg: RED, h: [0, 4, 5, 6].includes(i) ? "center" : "right" });
+    style(cell, { size: 13, bold: true, color: WHITE, bg: RED, h: [0, 4, 5, 6].includes(i) ? "center" : "right" });
   });
   ws.getRow(r).height = 28;
   r++;
@@ -245,7 +245,7 @@ export async function buildAgentsWorkbook(data: Dataset, opts: { logo?: ArrayBuf
     // Three branches per line keeps the row compact; height is set because Excel won't auto-fit it.
     const lines: string[] = [];
     for (let k = 0; k < held.length; k += 3) lines.push(held.slice(k, k + 3).map((b) => b.name).join("  •  "));
-    ws.getRow(r).height = Math.max(28, lines.length * 17 + 10);
+    ws.getRow(r).height = Math.max(28, lines.length * 18 + 10);
 
     const values = [i + 1, null, idValue(agent.id), agent.area || "—", STATUS[agent.status].label, held.length, clients.length, lines.join("\n") || "—"];
     values.forEach((v, k) => {
@@ -255,7 +255,7 @@ export async function buildAgentsWorkbook(data: Dataset, opts: { logo?: ArrayBuf
         bg,
         border: hair,
         bold: k === 5 || k === 6 || k === 4,
-        size: k === 7 || k === 0 ? 10 : 11,
+        size: k === 7 || k === 0 ? 11 : k === 4 ? 13 : 12,
         color: k === 4 ? STATUS[agent.status].color : k === 0 ? INK_2 : INK,
         h: [0, 4, 5, 6].includes(k) ? "center" : "right",
         ltr: k === 2 || k === 3 || k === 7,
