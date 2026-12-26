@@ -17,6 +17,7 @@ account manager, the support agent who covers them, and the pickup branch stats.
 ```bash
 npm install
 npm run dev
+npm test
 ```
 Without Firebase keys the app runs in **demo mode** (data is kept in the browser; any email signs in).
 
@@ -28,11 +29,12 @@ Without Firebase keys the app runs in **demo mode** (data is kept in the browser
    (reading is open to the team, writing is admin only — tighten `allow read` if needed).
 5. Sign in on `/dashboard` → **Import Excel** → drop the Tracking Team sheet → **Merge**.
 
-Re-importing later with **Merge** keeps the assignments, support agents, statuses and phones edited in the dashboard.
+Re-importing later with **Merge** keeps the assignments, support agents, statuses, phones and branch agents edited in the dashboard.
+Branches whose agents were not edited follow the sheet, and an agent whose ID was changed in the dashboard is still recognised.
 
 ## Data model (Firestore)
 | Collection | Doc id | Fields |
 |---|---|---|
 | `clients` | client code | name, code, branchId, agentId, supportAgentId, notes |
-| `agents` | agent ID | name, gender, hijab, status (`active`/`leave`/`off`), coverAgentId, phone, email, area |
-| `branches` | slug of name | name, area, avgShipmentsPerDay, totalCustomers, agentIds[] |
+| `agents` | agent ID | name, gender, hijab, status (`active`/`leave`/`off`), coverAgentId, phone, email, area, formerIds[] |
+| `branches` | slug of name | name, area, avgShipmentsPerDay, totalCustomers, agentIds[], sheetAgentIds[] |

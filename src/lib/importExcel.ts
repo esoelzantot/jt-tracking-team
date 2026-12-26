@@ -1,6 +1,6 @@
 import * as XLSX from "xlsx";
 import type { Agent, Branch, Client, Dataset, Gender } from "./types";
-import { guessGender, slugify } from "./utils";
+import { guessGender, normalize, slugify } from "./utils";
 
 export interface ImportReport {
   dataset: Dataset;
@@ -30,8 +30,11 @@ function findSheet(wb: XLSX.WorkBook, test: (headers: string[]) => boolean) {
  * The branches sheet uses merged cells for Area/Agent/ID, so values are forward-filled per block.
  * A branch row that has its own agent starts a new block; agent rows without a branch
  * (e.g. GI-Project BR) add extra agents to the previous branch.
+ *
+ * In "merge" mode a branch whose agents were changed in the dashboard keeps them; "replace" always
+ * takes the sheet's agents.
  */
-export function parseWorkbook(data: ArrayBuffer, existing?: Dataset): ImportReport {
+export function parseWorkbook(data: ArrayBuffer, existing?: Dataset, mode: "merge" | "replace" = "merge"): ImportReport {
   const wb = XLSX.read(data, { type: "array" });
   const warnings: string[] = [];
 
@@ -52,6 +55,11 @@ export function parseWorkbook(data: ArrayBuffer, existing?: Dataset): ImportRepo
   const iId = bh.findIndex((h) => h === "id" || h === "agent id");
 
   const existingAgents = new Map((existing?.agents ?? []).map((a) => [a.id, a]));
+  const existingBranches = new Map((existing?.branches ?? []).map((b) => [b.id, b]));
+  /** Old agent ID → the agent's current ID. An ID that is in use again is never redirected. */
+  const currentId = new Map<string, string>();
+  for (const a of existing?.agents ?? []) for (const old of a.formerIds ?? []) if (!existingAgents.has(old)) currentId.set(old, a.id);
+  const resolveId = (id: string) => currentId.get(id) ?? id;
   const agents = new Map<string, Agent>();
   const branches = new Map<string, Branch>();
 
@@ -61,15 +69,26 @@ export function parseWorkbook(data: ArrayBuffer, existing?: Dataset): ImportRepo
 
   const upsertAgent = (nameRaw: unknown, idRaw: unknown): string => {
     const name = clean(nameRaw);
-    let id = clean(idRaw);
-    let tempId = false;
-    if (!id) {
-      id = `TMP-${slugify(name)}`;
-      tempId = true;
-      warnings.push(`Agent "${name}" has no ID in the sheet — saved as ${id}. Edit it in the dashboard.`);
+    const temp = `TMP-${slugify(name)}`;
+    let id = resolveId(clean(idRaw) || temp);
+    if (id === temp) {
+      // No ID in the sheet: use the agent who already has a real one, if the name points to exactly one.
+      const known = [...existingAgents.values()].filter((a) => a.id !== temp && !a.tempId && normalize(a.name) === normalize(name));
+      if (known.length === 1) {
+        id = known[0].id;
+        warnings.push(`Agent "${name}" has no ID in the sheet — matched by name to agent ${id}.`);
+      }
+    }
+    const tempId = id === temp;
+    if (tempId && !agents.has(id)) warnings.push(`Agent "${name}" has no ID in the sheet — saved as ${id}. Edit it in the dashboard.`);
+    const leftover = tempId ? undefined : existingAgents.get(temp);
+    if (leftover && !currentId.has(temp)) {
+      currentId.set(temp, id);
+      if (mode === "merge") warnings.push(`Agent "${name}" is now ${id} — you can delete the temporary agent ${temp} in the dashboard.`);
     }
     if (!agents.has(id)) {
-      const prev = existingAgents.get(id);
+      const prev = existingAgents.get(id) ?? leftover;
+      const formerIds = [...new Set([...(prev?.formerIds ?? []), ...(leftover ? [temp] : [])])];
       const gender: Gender = prev?.gender ?? guessGender(name);
       agents.set(id, {
         id,
@@ -82,6 +101,7 @@ export function parseWorkbook(data: ArrayBuffer, existing?: Dataset): ImportRepo
         hijab: prev?.hijab ?? gender === "female",
         area,
         ...(tempId ? { tempId: true } : {}),
+        ...(formerIds.length ? { formerIds } : {}),
       });
     }
     return id;
@@ -112,7 +132,27 @@ export function parseWorkbook(data: ArrayBuffer, existing?: Dataset): ImportRepo
       blockAgents = [...lastBranch.agentIds];
     }
   }
+
+  // ---------- Keep branch agents edited in the dashboard ----------
+  const resolveAll = (ids: string[]) => [...new Set(ids.map(resolveId))];
+  const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  const keptBranches: string[] = [];
+  for (const b of branches.values()) {
+    b.sheetAgentIds = b.agentIds;
+    const prev = existingBranches.get(b.id);
+    if (mode === "replace" || !prev) continue;
+    const current = resolveAll(prev.agentIds);
+    // Branches saved before `sheetAgentIds` existed: any agents they have may be manual, so keep them.
+    const edited = prev.sheetAgentIds ? !sameIds(current, resolveAll(prev.sheetAgentIds)) : current.length > 0;
+    if (!edited || sameIds(current, b.sheetAgentIds)) continue;
+    b.agentIds = current;
+    keptBranches.push(b.name);
+  }
+  if (keptBranches.length)
+    warnings.push(`Merge keeps the dashboard's agents for branches where the sheet lists different ones: ${keptBranches.join(", ")}.`);
+
   for (const a of agents.values()) {
+    if (a.coverAgentId) a.coverAgentId = resolveId(a.coverAgentId);
     const first = [...branches.values()].find((b) => b.agentIds.includes(a.id));
     if (first) a.area = first.area;
   }
@@ -141,20 +181,26 @@ export function parseWorkbook(data: ArrayBuffer, existing?: Dataset): ImportRepo
     let branchId: string | null = branchName ? slugify(branchName) : null;
     if (branchId && !branches.has(branchId)) {
       unknownBranches.add(branchName);
-      branches.set(branchId, { id: branchId, name: branchName, area: "", avgShipmentsPerDay: 0, totalCustomers: 0, agentIds: [] });
+      const prev = mode === "merge" ? existingBranches.get(branchId) : undefined;
+      branches.set(
+        branchId,
+        prev
+          ? { ...prev, agentIds: resolveAll(prev.agentIds) }
+          : { id: branchId, name: branchName, area: "", avgShipmentsPerDay: 0, totalCustomers: 0, agentIds: [] },
+      );
     }
     if (!branchName) branchId = null;
     const branchAgents = branchId ? branches.get(branchId)!.agentIds : [];
     const prev = existingClients.get(code);
     // Keep manual assignments from the dashboard when re-importing.
-    const agentId = prev?.agentId ?? (branchAgents.length === 1 ? branchAgents[0] : null);
+    const agentId = (prev?.agentId && resolveId(prev.agentId)) || (branchAgents.length === 1 ? branchAgents[0] : null);
     clients.set(code, {
       id: code,
       code,
       name,
       branchId,
       agentId,
-      supportAgentId: prev?.supportAgentId ?? null,
+      supportAgentId: prev?.supportAgentId ? resolveId(prev.supportAgentId) : null,
       notes: prev?.notes ?? "",
     });
   }
