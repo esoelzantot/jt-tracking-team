@@ -1,10 +1,11 @@
 "use client";
 
-import { AlertTriangle, FileSpreadsheet, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, FileSpreadsheet, Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { useMemo, useState } from "react";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { Modal } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
+import { searchAgents } from "@/lib/search";
 import { useStore } from "@/lib/store";
 import type { Agent, AgentStatus } from "@/lib/types";
 import { cn, coverageOf } from "@/lib/utils";
@@ -19,6 +20,8 @@ export function AgentsManager({ notify }: { notify: (m: string) => void }) {
   const store = useStore();
   const [editing, setEditing] = useState<(Agent & { originalId?: string }) | null>(null);
   const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState("");
+  const list = useMemo(() => [...searchAgents(store.agents, q)].sort((a, b) => a.name.localeCompare(b.name)), [store.agents, q]);
   const [exporting, setExporting] = useState(false);
   const areas = [...new Set(store.branches.map((b) => b.area).filter(Boolean))];
 
@@ -112,7 +115,16 @@ export function AgentsManager({ notify }: { notify: (m: string) => void }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-auto sm:flex-1">
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchAgents")} aria-label={t("searchAgents")} className="input ps-9 pe-10" />
+          {q && (
+            <button onClick={() => setQ("")} className="absolute end-1.5 top-1/2 -translate-y-1/2 rounded-lg p-2 text-ink-3 hover:bg-bg" aria-label={t("clearSearch")}>
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
         <button onClick={exportExcel} disabled={exporting || !store.agents.length} className="btn btn-soft">
           {exporting ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
           {exporting ? t("exporting") : t("export")}
@@ -123,96 +135,95 @@ export function AgentsManager({ notify }: { notify: (m: string) => void }) {
         </button>
       </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {[...store.agents]
-          .sort((a, b) => a.name.localeCompare(b.name))
-          .map((a) => {
-            const cov = coverageOf(a.id, store);
-            const count = cov.total;
-            const uncovered = a.status !== "active" ? uncoveredFor(a.id, a.coverAgentId) : [];
-            return (
-              <div key={a.id} className={cn("card p-4", uncovered.length > 0 && "ring-2 ring-warn/60")}>
-                <div className="flex items-start gap-3">
-                  <AgentAvatar agent={a} size={56} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate font-extrabold">{a.name}</div>
-                    <div className="ltr-nums text-xs text-ink-3">
-                      #{a.id} · {count} {t("clients")}
-                    </div>
-                    {a.tempId && <div className="mt-1 text-[11px] font-bold text-amber-700">{t("tempId")}</div>}
+        {list.map((a) => {
+          const cov = coverageOf(a.id, store);
+          const count = cov.total;
+          const uncovered = a.status !== "active" ? uncoveredFor(a.id, a.coverAgentId) : [];
+          return (
+            <div key={a.id} className={cn("card p-4", uncovered.length > 0 && "ring-2 ring-warn/60")}>
+              <div className="flex items-start gap-3">
+                <AgentAvatar agent={a} size={56} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-extrabold">{a.name}</div>
+                  <div className="ltr-nums text-xs text-ink-3">
+                    #{a.id} · {count} {t("clients")}
                   </div>
-                  <div className="flex gap-0.5">
-                    <button onClick={() => setEditing({ ...a, originalId: a.id })} className="btn btn-ghost !p-2" aria-label={t("edit")}>
-                      <Pencil className="size-4" />
-                    </button>
-                    <button onClick={() => del(a)} className="btn btn-ghost !p-2 hover:!text-jt" aria-label={t("delete")}>
-                      <Trash2 className="size-4" />
-                    </button>
-                  </div>
+                  {a.tempId && <div className="mt-1 text-[11px] font-bold text-amber-700">{t("tempId")}</div>}
                 </div>
-                <div className="mt-3 text-[11px] font-bold text-ink-3">{t("quickStatus")}</div>
-                <div className="mt-1 grid grid-cols-3 gap-1 rounded-xl bg-bg p-1">
-                  {statuses.map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => setStatus(a, s)}
-                      className={cn(
-                        "rounded-lg py-1.5 text-xs font-bold transition",
-                        a.status === s
-                          ? s === "active"
-                            ? "bg-ok text-white"
-                            : s === "leave"
-                              ? "bg-warn text-white"
-                              : "bg-ink-3 text-white"
-                          : "text-ink-2 hover:bg-surface",
-                      )}
-                    >
-                      {s === "active" ? t("active") : s === "leave" ? t("onLeave") : t("off")}
-                    </button>
-                  ))}
+                <div className="flex gap-0.5">
+                  <button onClick={() => setEditing({ ...a, originalId: a.id })} className="btn btn-ghost !p-2" aria-label={t("edit")}>
+                    <Pencil className="size-4" />
+                  </button>
+                  <button onClick={() => del(a)} className="btn btn-ghost !p-2 hover:!text-jt" aria-label={t("delete")}>
+                    <Trash2 className="size-4" />
+                  </button>
                 </div>
-                <div className="mt-3 flex items-center gap-2 text-xs">
-                  <span className="shrink-0 font-bold text-ink-3">{t("supportShort")}:</span>
-                  {cov.groups.length === 1 ? (
-                    <span className="flex min-w-0 items-center gap-1.5 font-bold">
-                      <AgentAvatar agent={cov.groups[0].agent} size={22} showStatus={false} />
-                      <span className="truncate">{cov.groups[0].agent.name}</span>
-                    </span>
-                  ) : cov.groups.length > 1 ? (
-                    <span className="flex min-w-0 items-center gap-1.5 font-bold">
-                      <span className="flex shrink-0 -space-x-1.5 rtl:space-x-reverse">
-                        {cov.groups.slice(0, 4).map((g) => (
-                          <AgentAvatar key={g.agent.id} agent={g.agent} size={22} showStatus={false} className="rounded-full ring-2 ring-surface" />
-                        ))}
-                      </span>
-                      <span className="truncate">
-                        {t("splitAcross")} <span className="ltr-nums">{cov.groups.length}</span> {t("agentsWord")}
-                      </span>
-                    </span>
-                  ) : (
-                    <span className={cn("font-bold", a.status !== "active" ? "text-amber-700" : "text-ink-3")}>—</span>
-                  )}
-                  {a.status !== "active" && count > 0 && uncovered.length === 0 && (
-                    <button onClick={() => setDistribute({ agent: a, status: a.status })} className="ms-auto shrink-0 font-bold text-jt hover:underline">
-                      {t("editDistribution")}
-                    </button>
-                  )}
-                </div>
-                {a.status !== "active" && uncovered.length > 0 && (
+              </div>
+              <div className="mt-3 text-[11px] font-bold text-ink-3">{t("quickStatus")}</div>
+              <div className="mt-1 grid grid-cols-3 gap-1 rounded-xl bg-bg p-1">
+                {statuses.map((s) => (
                   <button
-                    onClick={() => setDistribute({ agent: a, status: a.status })}
-                    className="mt-3 flex w-full items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-start text-xs font-bold text-amber-800 ring-1 ring-amber-200 transition hover:bg-amber-100"
+                    key={s}
+                    onClick={() => setStatus(a, s)}
+                    className={cn(
+                      "rounded-lg py-1.5 text-xs font-bold transition",
+                      a.status === s
+                        ? s === "active"
+                          ? "bg-ok text-white"
+                          : s === "leave"
+                            ? "bg-warn text-white"
+                            : "bg-ink-3 text-white"
+                        : "text-ink-2 hover:bg-surface",
+                    )}
                   >
-                    <AlertTriangle className="size-4 shrink-0" />
-                    <span className="flex-1">
-                      <span className="ltr-nums">{uncovered.length}</span> {t("coverageWarn")}
+                    {s === "active" ? t("active") : s === "leave" ? t("onLeave") : t("off")}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 flex items-center gap-2 text-xs">
+                <span className="shrink-0 font-bold text-ink-3">{t("supportShort")}:</span>
+                {cov.groups.length === 1 ? (
+                  <span className="flex min-w-0 items-center gap-1.5 font-bold">
+                    <AgentAvatar agent={cov.groups[0].agent} size={22} showStatus={false} />
+                    <span className="truncate">{cov.groups[0].agent.name}</span>
+                  </span>
+                ) : cov.groups.length > 1 ? (
+                  <span className="flex min-w-0 items-center gap-1.5 font-bold">
+                    <span className="flex shrink-0 -space-x-1.5 rtl:space-x-reverse">
+                      {cov.groups.slice(0, 4).map((g) => (
+                        <AgentAvatar key={g.agent.id} agent={g.agent} size={22} showStatus={false} className="rounded-full ring-2 ring-surface" />
+                      ))}
                     </span>
-                    <span className="text-jt">{t("setCover")}</span>
+                    <span className="truncate">
+                      {t("splitAcross")} <span className="ltr-nums">{cov.groups.length}</span> {t("agentsWord")}
+                    </span>
+                  </span>
+                ) : (
+                  <span className={cn("font-bold", a.status !== "active" ? "text-amber-700" : "text-ink-3")}>—</span>
+                )}
+                {a.status !== "active" && count > 0 && uncovered.length === 0 && (
+                  <button onClick={() => setDistribute({ agent: a, status: a.status })} className="ms-auto shrink-0 font-bold text-jt hover:underline">
+                    {t("editDistribution")}
                   </button>
                 )}
               </div>
-            );
-          })}
+              {a.status !== "active" && uncovered.length > 0 && (
+                <button
+                  onClick={() => setDistribute({ agent: a, status: a.status })}
+                  className="mt-3 flex w-full items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-start text-xs font-bold text-amber-800 ring-1 ring-amber-200 transition hover:bg-amber-100"
+                >
+                  <AlertTriangle className="size-4 shrink-0" />
+                  <span className="flex-1">
+                    <span className="ltr-nums">{uncovered.length}</span> {t("coverageWarn")}
+                  </span>
+                  <span className="text-jt">{t("setCover")}</span>
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
+      {q && !list.length && <div className="card p-8 text-center text-sm text-ink-3">{t("noAgentResults")}</div>}
 
       <Modal
         open={!!editing}

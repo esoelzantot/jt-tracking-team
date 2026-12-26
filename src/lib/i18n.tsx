@@ -51,6 +51,7 @@ const dict = {
   suggested: { en: "Suggested · same branches", ar: "مقترحين · نفس الفروع" },
   otherAgents: { en: "Other agents", ar: "باقي الإيجنتس" },
   searchAgents: { en: "Search agent name or ID…", ar: "دوّر باسم الإيجنت أو الـ ID…" },
+  noAgentResults: { en: "No matching agent", ar: "مفيش إيجنت مطابق" },
   searchBranches: { en: "Search branches…", ar: "دوّر على فرع…" },
   distributeTitle: { en: "Distribute accounts", ar: "توزيع الأكونتات" },
   distributeBody: {
@@ -157,6 +158,16 @@ const dict = {
   noSupport: { en: "Away with no cover", ar: "غايبين من غير بديل" },
   assign: { en: "Assign", ar: "تعيين" },
   dropFile: { en: "Drop the .xlsx file here or click to choose", ar: "اسحب ملف الـ ‎.xlsx هنا أو دوس للاختيار" },
+  template: { en: "Import template", ar: "قالب الاستيراد" },
+  templateBody: {
+    en: "An empty file with the right columns. Fill it in, drop it here, then choose Merge to add the new data to what you have.",
+    ar: "ملف فاضي بالأعمدة المطلوبة. املاه وارفعه هنا، وبعدين اختار «دمج» عشان الداتا الجديدة تتضاف على الموجودة.",
+  },
+  downloadTemplate: { en: "Download template", ar: "تنزيل القالب" },
+  confirmReplace: {
+    en: "Everything that isn't in this file will be deleted: clients, agents and branches. This can't be undone. Continue?",
+    ar: "أي عميل أو إيجنت أو فرع مش موجود في الملف ده هيتمسح، ومش هينفع ترجعه. تكمّل؟",
+  },
   importMerge: { en: "Merge (keep dashboard edits)", ar: "دمج (يحافظ على تعديلات لوحة التحكم)" },
   importReplace: { en: "Replace everything", ar: "استبدال كل الداتا" },
   importPreview: { en: "Preview", ar: "معاينة" },
