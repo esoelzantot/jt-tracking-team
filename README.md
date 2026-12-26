@@ -67,7 +67,8 @@ Branches whose agents were not edited follow the sheet, and an agent whose ID wa
 
 `public_seized_shipments` holds the part of each case visitors can read (`PUBLIC_CASE_FIELDS` in `src/lib/seized.ts`).
 The rules refuse any write where the two copies differ. The document id is the waybill, so a shipment is registered
-once and the first registration wins. Anyone with the link can register a shipment.
+once and the first registration wins. Anyone with the link can register a shipment and read the incident descriptions.
+**Dashboard → Members → Refresh search data** also fills in public copies made before a field was added.
 
 Due dates are 3 working days, with Friday and Saturday off; public holidays are not known to the app. The clock stops when
 a case is marked solved or not solved. Delivery branches are listed in `src/lib/deliveryBranches.ts`.

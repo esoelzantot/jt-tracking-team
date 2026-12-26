@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaseFiltersBar, type CaseSort } from "@/components/seized/CaseFiltersBar";
 import { CasePanel } from "@/components/seized/CasePanel";
 import { CaseTicket } from "@/components/seized/CaseTicket";
+import { Pagination } from "@/components/seized/Pagination";
 import { RegisterForm } from "@/components/seized/RegisterForm";
 import { Road } from "@/components/seized/Road";
 import { EmptyState, Toast } from "@/components/ui";
@@ -15,7 +16,7 @@ import { getSeizedRepo } from "@/lib/seizedRepo";
 import { useStore } from "@/lib/store";
 import { fmt } from "@/lib/utils";
 
-const PAGE = 30;
+const PER_PAGE = 10;
 const FILTER_KEYS = Object.keys(NO_FILTERS) as (keyof CaseFilters)[];
 
 export default function SeizedPage() {
@@ -30,13 +31,14 @@ export default function SeizedPage() {
   const [chosenSort, setSort] = useState<CaseSort | null>(null);
   // The team works by urgency; a branch wants to see what it has just registered.
   const sort = chosenSort ?? (isMember ? "urgent" : "newest");
-  const [limit, setLimit] = useState(PAGE);
+  const [wantedPage, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   // Wait for the role: it decides which copy to read.
   useEffect(() => {
@@ -54,10 +56,11 @@ export default function SeizedPage() {
   // Filters live in the address, so a filtered list can be sent to someone.
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
+    setPage(Math.max(1, Math.floor(Number(p.get("page"))) || 1));
     setFilters({ ...NO_FILTERS, ...Object.fromEntries(FILTER_KEYS.filter((k) => p.get(k)).map((k) => [k, p.get(k)])) });
   }, []);
   const set = useCallback((patch: Partial<CaseFilters>) => {
-    setLimit(PAGE);
+    setPage(1);
     setFilters((f) => ({ ...f, ...patch }));
   }, []);
   const restored = useRef(false);
@@ -71,8 +74,10 @@ export default function SeizedPage() {
       if (filters[k]) url.searchParams.set(k, filters[k]);
       else url.searchParams.delete(k);
     }
+    if (wantedPage > 1) url.searchParams.set("page", String(wantedPage));
+    else url.searchParams.delete("page");
     window.history.replaceState(null, "", url);
-  }, [filters]);
+  }, [filters, wantedPage]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -94,6 +99,15 @@ export default function SeizedPage() {
     () => all.filter(caseMatcher(filters, ctx)).sort(sort === "urgent" ? byUrgency : (a, b) => b.submittedAt - a.submittedAt),
     [all, filters, ctx, sort],
   );
+  // The list can get shorter while someone is on its last page.
+  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  const page = Math.min(wantedPage, pages);
+  const start = (page - 1) * PER_PAGE;
+  const goTo = (n: number) => {
+    setPage(n);
+    listRef.current?.focus({ preventScroll: true });
+    listRef.current?.scrollIntoView({ block: "start" });
+  };
   const parcels = useMemo(
     () => all.filter(caseMatcher(filters, ctx, "stage")).map((c) => ({ c, ...slaOf(c, now) })),
     [all, filters, ctx, now],
@@ -163,12 +177,13 @@ export default function SeizedPage() {
         <>
           <CaseFiltersBar filters={filters} set={set} sort={sort} onSort={setSort} cases={all} count={count} isMember={isMember} inputRef={inputRef} />
           {list.length ? (
-            <>
+            <div ref={listRef} tabIndex={-1} className="scroll-mt-20 space-y-4 outline-none">
               <p className="text-sm font-bold text-ink-2" aria-live="polite">
+                {pages > 1 && `${t("sz_showing")} ${fmt(start + 1, lang)} - ${fmt(Math.min(start + PER_PAGE, list.length), lang)} ${t("sz_of")} `}
                 {fmt(list.length, lang)} {t("sz_cases")}
               </p>
               <ul className="space-y-3">
-                {list.slice(0, limit).map((c) => (
+                {list.slice(start, start + PER_PAGE).map((c) => (
                   <CaseTicket
                     key={c.id}
                     c={c}
@@ -181,12 +196,8 @@ export default function SeizedPage() {
                   />
                 ))}
               </ul>
-              {list.length > limit && (
-                <button onClick={() => setLimit((l) => l + PAGE)} className="btn btn-soft mx-auto flex">
-                  {t("sz_more")} ({fmt(list.length - limit, lang)})
-                </button>
-              )}
-            </>
+              <Pagination page={page} pages={pages} onPage={goTo} />
+            </div>
           ) : (
             <EmptyState
               title={t("sz_none")}

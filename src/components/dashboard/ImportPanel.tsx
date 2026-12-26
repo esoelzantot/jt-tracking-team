@@ -113,7 +113,7 @@ export function ImportPanel({ notify }: { notify: (m: string) => void }) {
             drag ? "border-jt bg-jt-50" : "border-line bg-surface hover:border-jt/50",
           )}
         >
-          <div className="flex size-16 items-center justify-center rounded-2xl bg-jt text-white shadow-lg shadow-jt/30">
+          <div className="flex size-16 items-center justify-center rounded-2xl bg-jt text-white shadow-lg shadow-ink/10">
             <FileSpreadsheet className="size-8" />
           </div>
           <div className="font-extrabold">{fileName || t("dropFile")}</div>

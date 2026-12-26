@@ -88,7 +88,7 @@ function Dashboard() {
               onClick={() => go(x.id)}
               className={cn(
                 "flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold transition",
-                tab === x.id ? "bg-jt text-white shadow-md shadow-jt/30" : "text-ink-2 hover:bg-bg",
+                tab === x.id ? "bg-jt text-white shadow-md shadow-ink/10" : "text-ink-2 hover:bg-bg",
               )}
             >
               <x.icon className="size-4" />

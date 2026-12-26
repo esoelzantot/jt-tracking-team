@@ -46,8 +46,8 @@ service cloud.firestore {
     function publicCase(d) {
       return {
         'waybill': d.waybill, 'secondWaybill': d.secondWaybill, 'shipperAccount': d.shipperAccount,
-        'agency': d.agency, 'branch': d.branch, 'scenario': d.scenario, 'submittedAt': d.submittedAt,
-        'status': d.status, 'assigneeName': d.assigneeName, 'closedAt': d.closedAt
+        'agency': d.agency, 'branch': d.branch, 'scenario': d.scenario, 'details': d.details,
+        'submittedAt': d.submittedAt, 'status': d.status, 'assigneeName': d.assigneeName, 'closedAt': d.closedAt
       };
     }
     function text(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
