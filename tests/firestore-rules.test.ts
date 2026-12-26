@@ -21,8 +21,8 @@ const FULL = ["clients", "agents", "branches"] as const;
 
 const sample = {
   clients: { name: "Shop", code: "J1", branchId: "b", agentId: "1", supportAgentId: null, notes: "private" },
-  agents: { name: "Aya", gender: "female", hijab: true, status: "active", coverAgentId: null, phone: "0100", email: "a@example.com" },
-  branches: { name: "Giza", area: "GZ", agentIds: ["1"], avgShipmentsPerDay: 9, totalCustomers: 5 },
+  agents: { name: "Aya", gender: "female", hijab: true, status: "active", coverAgentId: null, phone: "0100", email: "a@example.com", formerIds: ["TMP-aya"] },
+  branches: { name: "Giza", area: "GZ", agentIds: ["1"], avgShipmentsPerDay: 9, totalCustomers: 5, sheetAgentIds: ["1"] },
 };
 
 describe.skipIf(!emulator)("firestore.rules", () => {

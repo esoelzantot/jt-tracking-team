@@ -81,15 +81,16 @@ export default function AgentDetailPage() {
   const branches = useMemo(() => store.branches.filter((b) => b.agentIds.includes(agentId)), [store.branches, agentId]);
   const primary = useMemo(() => store.clients.filter((c) => c.agentId === agentId), [store.clients, agentId]);
   const coveredAgents = useMemo(() => store.agents.filter((a) => a.coverAgentId === agentId), [store.agents, agentId]);
-  // support = clients that name this agent as support + clients of agents this person covers by default
+  // support = clients that name this agent as support + clients of agents this person covers by default,
+  // when the client has no support agent or theirs is away
   const support = useMemo(() => {
     const set = new Map<string, Client>();
     for (const c of store.clients) {
       if (c.supportAgentId === agentId) set.set(c.id, c);
-      else if (!c.supportAgentId && coveredAgents.some((a) => a.id === c.agentId)) set.set(c.id, c);
+      else if (store.agentById.get(c.supportAgentId ?? "")?.status !== "active" && coveredAgents.some((a) => a.id === c.agentId)) set.set(c.id, c);
     }
     return [...set.values()];
-  }, [store.clients, coveredAgents, agentId]);
+  }, [store.clients, store.agentById, coveredAgents, agentId]);
 
   const source = tab === "primary" ? primary : support;
   const branchCounts = useMemo(() => {
@@ -135,7 +136,7 @@ export default function AgentDetailPage() {
     );
 
   const away = agent.status !== "active";
-  const coverOk = cov.groups.some((g) => g.agent.status === "active") && cov.uncovered === 0;
+  const coverOk = cov.groups.length > 0 && cov.unavailable === 0;
   const single = cov.groups.length === 1 && cov.uncovered === 0 ? cov.groups[0].agent : null;
   const maxCount = Math.max(1, ...sideBranches.map((b) => branchCounts.get(b.id) ?? 0));
 

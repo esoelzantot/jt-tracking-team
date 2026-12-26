@@ -13,6 +13,7 @@ export function ImportPanel({ notify }: { notify: (m: string) => void }) {
   const store = useStore();
   const input = useRef<HTMLInputElement>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
+  const [source, setSource] = useState<ArrayBuffer | null>(null);
   const [fileName, setFileName] = useState("");
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -22,7 +23,9 @@ export function ImportPanel({ notify }: { notify: (m: string) => void }) {
     setDone(false);
     setFileName(file.name);
     try {
-      setReport(parseWorkbook(await file.arrayBuffer(), store));
+      const buffer = await file.arrayBuffer();
+      setReport(parseWorkbook(buffer, store));
+      setSource(buffer);
     } catch (e) {
       notify(`${t("error")}: ${(e as Error).message}`);
       setReport(null);
@@ -30,11 +33,13 @@ export function ImportPanel({ notify }: { notify: (m: string) => void }) {
   };
 
   const apply = async (replace: boolean) => {
-    if (!report) return;
+    if (!source) return;
     if (replace && !confirm(t("confirmDelete"))) return;
     setBusy(true);
     try {
-      await store.repo.bulkWrite(report.dataset, replace);
+      // Parsed again so it uses the data as it is now, and the chosen mode.
+      const fresh = parseWorkbook(source, store, replace ? "replace" : "merge");
+      await store.repo.bulkWrite(fresh.dataset, replace);
       setDone(true);
       notify(t("importDone"));
     } catch (e) {

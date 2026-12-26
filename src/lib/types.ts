@@ -15,6 +15,8 @@ export interface Agent {
   hijab?: boolean;
   /** True when the ID was missing in the sheet and a temporary one was generated. */
   tempId?: boolean;
+  /** IDs this agent had before (e.g. a temporary one), so a sheet still using them maps to this agent on re-import. */
+  formerIds?: string[];
   updatedAt?: number;
 }
 
@@ -25,6 +27,8 @@ export interface Branch {
   avgShipmentsPerDay: number;
   totalCustomers: number;
   agentIds: string[];
+  /** Agents the sheet listed at the last import. When it differs from `agentIds`, the branch was edited in the dashboard. */
+  sheetAgentIds?: string[];
   updatedAt?: number;
 }
 
