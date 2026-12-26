@@ -22,7 +22,7 @@ function Step({ n, role, agent, current, last }: { n: number; role: string; agen
         <span
           className={cn(
             "z-10 flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-black",
-            current ? "bg-jt text-white shadow-md shadow-jt/30" : agent ? "bg-surface text-ink-2 ring-2 ring-line" : "border-2 border-dashed border-line bg-bg text-ink-3",
+            current ? "bg-jt text-white shadow-md shadow-ink/10" : agent ? "bg-surface text-ink-2 ring-2 ring-line" : "border-2 border-dashed border-line bg-bg text-ink-3",
           )}
         >
           {current ? <Check className="size-4" /> : n}

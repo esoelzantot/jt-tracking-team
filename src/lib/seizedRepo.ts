@@ -2,11 +2,13 @@ import {
   collection,
   doc,
   getDocFromServer,
+  getDocsFromServer,
   onSnapshot,
   serverTimestamp,
   Timestamp,
   writeBatch,
   type DocumentData,
+  type Firestore,
 } from "firebase/firestore";
 import { hasRole, type Role } from "./access";
 import { firebaseEnabled, getFirebase } from "./firebase";
@@ -17,7 +19,7 @@ import { EMPTY_WORK, isClosed, pickPublic, type CaseWork, type NewSeizedCase, ty
 export class DuplicateCaseError extends Error {}
 
 export interface SeizedRepo {
-  /** Viewers get the public copy: no phones, details, comments or amounts. */
+  /** Viewers get the public copy: no phones, comments or amounts. */
   subscribe(role: Role, cb: (cases: SeizedCase[]) => void, onError: (e: Error) => void): () => void;
   /** Open to everyone, signed in or not. Throws DuplicateCaseError when the waybill is already there. */
   register(c: NewSeizedCase): Promise<void>;
@@ -29,6 +31,20 @@ export interface SeizedRepo {
 
 const COL = "seized_shipments";
 const PUBLIC_COL = "public_seized_shipments";
+
+/** Adds what older public copies are missing, and returns how many changed. Admins only. */
+export async function syncPublicCases(db: Firestore): Promise<number> {
+  const [source, copy] = await Promise.all([COL, PUBLIC_COL].map((c) => getDocsFromServer(collection(db, c))));
+  const details = new Map(copy.docs.map((d) => [d.id, d.data().details]));
+  const stale = source.docs.filter((d) => details.get(d.id) !== d.data().details);
+  // The rules look up the full case for every copy, and a batch may make only 20 lookups.
+  for (let i = 0; i < stale.length; i += 10) {
+    const batch = writeBatch(db);
+    for (const d of stale.slice(i, i + 10)) batch.set(doc(db, PUBLIC_COL, d.id), pickPublic(d.data()));
+    await batch.commit();
+  }
+  return stale.length;
+}
 
 const newRecord = (c: NewSeizedCase, now: unknown) => ({
   ...c,
@@ -49,11 +65,11 @@ function firebaseSeized(): SeizedRepo {
     const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : null);
     return { ...data, id, submittedAt: ms(data.submittedAt) ?? Date.now(), closedAt: ms(data.closedAt) } as SeizedCase;
   };
-  const update = async (id: string, patch: object) => {
+  const update = async (c: SeizedCase, patch: object) => {
     const batch = writeBatch(db);
-    batch.update(doc(db, COL, id), patch);
-    const pub = pickPublic(patch);
-    if (Object.keys(pub).length) batch.update(doc(db, PUBLIC_COL, id), pub);
+    batch.update(doc(db, COL, c.id), patch);
+    // The description is always sent, because older public copies don't have it and would be refused.
+    batch.update(doc(db, PUBLIC_COL, c.id), { ...pickPublic(patch), details: c.details });
     await batch.commit();
   };
 
@@ -81,8 +97,8 @@ function firebaseSeized(): SeizedRepo {
         throw e;
       }
     },
-    assign: (c, user) => update(c.id, assignment(user)),
-    save: (c, work) => update(c.id, { ...work, ...closing(c, work, serverTimestamp()) }),
+    assign: (c, user) => update(c, assignment(user)),
+    save: (c, work) => update(c, { ...work, ...closing(c, work, serverTimestamp()) }),
     async remove(id) {
       const batch = writeBatch(db);
       batch.delete(doc(db, COL, id));

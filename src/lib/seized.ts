@@ -48,10 +48,22 @@ export interface PublicSeizedCase {
   agency: string;
   branch: string;
   scenario: Scenario;
+  /** Missing in public copies made before the description was shown to visitors. */
+  details?: string;
   submittedAt: number;
   status: CaseStatus;
   assigneeName: string | null;
   closedAt: number | null;
+}
+
+/** Page numbers to offer: the first, the last and the ones around the current page; null is a gap. */
+export function pageList(page: number, pages: number): (number | null)[] {
+  const shown = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 1);
+  return shown.flatMap((n, i) => {
+    const gap = n - (shown[i - 1] ?? 0);
+    // A gap of one page is that page, not dots.
+    return gap === 2 ? [n - 1, n] : gap > 2 ? [null, n] : [n];
+  });
 }
 
 /** Viewers get only the public part, so everything else is optional. */
@@ -66,6 +78,7 @@ export const PUBLIC_CASE_FIELDS = [
   "agency",
   "branch",
   "scenario",
+  "details",
   "submittedAt",
   "status",
   "assigneeName",

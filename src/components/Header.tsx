@@ -51,7 +51,7 @@ export function Header() {
                 )}
               >
                 {isActive(l.href) && (
-                  <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-xl bg-jt shadow-lg shadow-jt/30" transition={{ type: "spring", damping: 28, stiffness: 380 }} />
+                  <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-xl bg-jt shadow-lg shadow-ink/10" transition={{ type: "spring", damping: 28, stiffness: 380 }} />
                 )}
                 <l.icon className="relative size-4" />
                 <span className="relative">{l.label}</span>

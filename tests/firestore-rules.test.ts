@@ -16,6 +16,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { toPublic } from "@/lib/access";
 import { EMPTY_WORK, pickPublic } from "@/lib/seized";
+import { syncPublicCases } from "@/lib/seizedRepo";
 
 // Runs only inside the emulator: npm run test:rules
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
@@ -155,7 +156,7 @@ describe.skipIf(!emulator)("firestore.rules", () => {
       ])
         await denied(register(visitor, wb(3), over));
       await denied(register(visitor, wb(3), {}, { branch: "other" }));
-      await denied(register(visitor, wb(3), {}, { details: "leak" }));
+      await denied(register(visitor, wb(3), {}, { respondent: "leak" }));
       await denied(setDoc(doc(visitor, FULL_COL, wb(3)), record(wb(3))));
       await denied(setDoc(doc(visitor, PUBLIC, wb(3)), pickPublic(record(wb(3)))));
     });
@@ -193,6 +194,27 @@ describe.skipIf(!emulator)("firestore.rules", () => {
       await work(other, wb(1), { status: "not_solved" });
       await denied(work(other, wb(1), { status: "pending" }));
       await work(other, wb(1), { status: "pending", closedAt: null });
+    });
+
+    it("accepts work on a case whose public copy has no description yet, once the copy gets it", async () => {
+      const text = { stringValue: "x" }, none = { nullValue: null };
+      const old = {
+        waybill: { stringValue: wb(7) }, secondWaybill: none, shipperAccount: none, agency: text, branch: text, scenario: { stringValue: "returned" },
+        submittedAt: { timestampValue: "2026-12-26T05:49:00.123456Z" }, status: { stringValue: "pending" }, assigneeName: none, closedAt: none,
+      };
+      await seed(`${PUBLIC}/${wb(7)}`, old);
+      await seed(`${FULL_COL}/${wb(7)}`, { ...old, details: text, respondent: text, shipperName: none, assigneeId: none, contracted: none, receiverPhone: none, shipperComment: none, receiverComment: none, amountTaken: none, codAmount: none, deductionParty: none });
+      const claim = { assigneeId: "member", assigneeName: "Aya" };
+      await denied(work(member, wb(7), claim));
+      const b = writeBatch(member);
+      b.update(doc(member, FULL_COL, wb(7)), claim);
+      b.update(doc(member, PUBLIC, wb(7)), { assigneeName: "Aya", details: "x" });
+      await b.commit();
+      // Without a description again, the admin's refresh fills in every copy.
+      await seed(`${PUBLIC}/${wb(7)}`, { ...old, assigneeName: { stringValue: "Aya" } });
+      expect(await syncPublicCases(admin)).toBe(1);
+      expect(await syncPublicCases(admin)).toBe(0);
+      expect((await getDoc(doc(visitor, PUBLIC, wb(7)))).data()?.details).toBe("x");
     });
 
     it("lets an admin free someone's case, and only an admin delete", async () => {

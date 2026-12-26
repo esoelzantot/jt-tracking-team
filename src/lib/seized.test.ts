@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ASSIGNEE_ME, ASSIGNEE_NONE, byUrgency, caseMatcher, cleanCode, dueAt, isAccount, isWaybill, NO_FILTERS, slaOf, workingDays,
+  ASSIGNEE_ME, ASSIGNEE_NONE, byUrgency, caseMatcher, cleanCode, dueAt, isAccount, isWaybill, NO_FILTERS, pageList, slaOf, workingDays,
   type CaseFilters, type SeizedCase,
 } from "./seized";
 
@@ -43,6 +43,13 @@ it("cleans codes typed with spaces, small letters or Arabic digits", () => {
   expect(cleanCode(" jeg ٠٠٠000000001 ")).toBe("JEG000000000001");
   expect(isWaybill("JEG00000000001")).toBe(false);
   expect(isAccount("J0086000001")).toBe(true);
+});
+
+it("lists the pages around the current one", () => {
+  expect(pageList(1, 2)).toEqual([1, 2]);
+  expect(pageList(1, 9)).toEqual([1, 2, null, 9]);
+  expect(pageList(4, 9)).toEqual([1, 2, 3, 4, 5, null, 9]);
+  expect(pageList(5, 9)).toEqual([1, null, 4, 5, 6, null, 9]);
 });
 
 describe("filters", () => {

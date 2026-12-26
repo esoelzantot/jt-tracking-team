@@ -289,7 +289,7 @@ export default function AgentDetailPage() {
 
                 {/* connector */}
                 <div className="flex items-center justify-center">
-                  <span className="relative flex size-9 items-center justify-center rounded-full bg-jt text-white shadow-md shadow-jt/30">
+                  <span className="relative flex size-9 items-center justify-center rounded-full bg-jt text-white shadow-md shadow-ink/10">
                     {cov.groups.length > 0 && <span className="absolute inset-0 animate-ping rounded-full bg-jt/30" style={{ animationDuration: "2.2s" }} />}
                     <Flow className="relative hidden size-4 sm:block" />
                     <ArrowDown className="relative size-4 sm:hidden" />
@@ -458,7 +458,7 @@ export default function AgentDetailPage() {
                   }}
                   className={cn("relative rounded-xl px-4 py-2 text-sm font-bold transition-colors", tab === k ? "text-white" : "text-ink-2 hover:text-ink")}
                 >
-                  {tab === k && <motion.span layoutId="agent-tab" className="absolute inset-0 rounded-xl bg-jt shadow-md shadow-jt/30" />}
+                  {tab === k && <motion.span layoutId="agent-tab" className="absolute inset-0 rounded-xl bg-jt shadow-md shadow-ink/10" />}
                   <span className="relative">
                     {k === "primary" ? t("primaryClients") : t("supportClients")}{" "}
                     <span className="ltr-nums opacity-75">({k === "primary" ? primary.length : support.length})</span>
@@ -492,7 +492,7 @@ export default function AgentDetailPage() {
                       >
                         <div
                           className={cn(
-                            "flex size-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br text-lg font-black text-white shadow-md shadow-jt/20",
+                            "flex size-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br text-lg font-black text-white shadow-md shadow-ink/10",
                             MONO[hashString(c.id) % MONO.length],
                           )}
                         >

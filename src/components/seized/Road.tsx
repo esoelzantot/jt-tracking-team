@@ -13,7 +13,7 @@ export interface Parcel {
   used: number;
 }
 
-const MAX_DOTS = 40;
+const MAX_DOTS = 34; // more than this and the overdue parcels run into the rabbit
 
 /**
  * The three working days drawn as a road. Every open case is a parcel, placed by how much of its time

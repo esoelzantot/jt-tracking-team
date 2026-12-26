@@ -21,6 +21,7 @@ import {
 } from "firebase/auth";
 import { fromPublic, hasRole, publicDataset, sameRecord, toPublic, type Role } from "./access";
 import { firebaseEnabled, getFirebase, withSecondaryAuth } from "./firebase";
+import { syncPublicCases } from "./seizedRepo";
 import type { Collection, Dataset, Member } from "./types";
 
 export interface SessionUser {
@@ -185,7 +186,7 @@ function firebaseRepo(): Repo {
         for (const id of stale.keys()) ops.push({ path: publicCol(c), id, value: null });
       }
       await commit(ops);
-      return ops.length;
+      return ops.length + (await syncPublicCases(db));
     },
     async publicOutOfDate() {
       const counts = await Promise.all(

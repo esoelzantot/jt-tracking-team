@@ -177,14 +177,13 @@ export function CasePanel({
             {fact(t("sz_assignee"), c.assigneeName ?? t("sz_free"))}
           </dl>
           {c.details && (
-            <div className="mt-3">
+            <div className="mt-4 rounded-2xl bg-bg p-4">
               <div className="text-sm text-ink-2">{t("sz_details")}</div>
-              <p className="whitespace-pre-wrap break-words font-semibold" dir="auto">
+              <p className="mt-1 whitespace-pre-wrap break-words font-semibold" dir="auto">
                 {c.details}
               </p>
             </div>
           )}
-          {access === "viewer" && <p className="mt-4 rounded-xl bg-bg p-3 text-sm text-ink-2">{t("sz_viewer_note")}</p>}
         </section>
 
         {access !== "viewer" && (

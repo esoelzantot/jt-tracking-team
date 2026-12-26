@@ -71,7 +71,7 @@ export function NoShipperFound({ query, kind, onClear }: { query: string; kind: 
             >
               <span className="pointer-events-none absolute -end-6 -top-6 size-20 rounded-full bg-jt-50 transition group-hover:scale-125" />
               <div className="relative flex items-start gap-3">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-jt text-white shadow-md shadow-jt/30">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-jt text-white shadow-md shadow-ink/10">
                   <o.icon className="size-5" />
                 </span>
                 <div className="min-w-0">

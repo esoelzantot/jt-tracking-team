@@ -186,7 +186,7 @@ export function DistributeModal({
                     }
                     className={cn(
                       "flex items-center gap-1.5 rounded-full py-1 pe-2.5 ps-1 text-xs font-bold transition",
-                      on ? "bg-jt text-white shadow-md shadow-jt/25" : "bg-surface text-ink-2 ring-1 ring-line hover:ring-jt/40",
+                      on ? "bg-jt text-white shadow-md shadow-ink/10" : "bg-surface text-ink-2 ring-1 ring-line hover:ring-jt/40",
                     )}
                   >
                     <AgentAvatar agent={a} size={24} showStatus={false} />
