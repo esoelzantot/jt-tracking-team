@@ -2,12 +2,15 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getRepo, type Repo, type SessionUser } from "./repo";
+import { type Role } from "./access";
 import type { Agent, Branch, Client, Dataset } from "./types";
 
 interface Store extends Dataset {
   loading: boolean;
   error: string | null;
   user: SessionUser | null;
+  /** What this visitor may see; "viewer" when not signed in. */
+  role: Role;
   authReady: boolean;
   repo: Repo;
   agentById: Map<string, Agent>;
@@ -25,20 +28,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
-  useEffect(
-    () =>
-      repo.subscribe(
-        (d) => {
-          setData(d);
-          setLoading(false);
-        },
-        (e) => {
-          setError(e.message);
-          setLoading(false);
-        },
-      ),
-    [repo],
-  );
+  const role: Role = user?.role ?? "viewer";
+
   useEffect(
     () =>
       repo.onAuth((u) => {
@@ -47,6 +38,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }),
     [repo],
   );
+  // Wait for the role: it decides which copy of the data to read.
+  useEffect(() => {
+    if (!authReady) return;
+    setLoading(true);
+    setError(null);
+    return repo.subscribe(
+      role,
+      (d) => {
+        setData(d);
+        setLoading(false);
+      },
+      (e) => {
+        setData({ clients: [], agents: [], branches: [] });
+        setError(e.message);
+        setLoading(false);
+      },
+    );
+  }, [repo, authReady, role]);
 
   const value = useMemo<Store>(() => {
     const agentById = new Map(data.agents.map((a) => [a.id, a]));
@@ -59,8 +68,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         clientsByAgent.get(id)!.push(c);
       }
     }
-    return { ...data, loading, error, user, authReady, repo, agentById, branchById, clientsByAgent };
-  }, [data, loading, error, user, authReady, repo]);
+    return { ...data, loading, error, user, role, authReady, repo, agentById, branchById, clientsByAgent };
+  }, [data, loading, error, user, role, authReady, repo]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

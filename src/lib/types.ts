@@ -50,3 +50,12 @@ export interface Dataset {
 }
 
 export type Collection = keyof Dataset;
+
+/** A person who can sign in and see everything except the dashboard. */
+export interface Member {
+  id: string; // Firebase Auth uid
+  name: string;
+  email: string;
+  active: boolean;
+  createdAt: number;
+}
