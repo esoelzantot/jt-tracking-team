@@ -2,8 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Three roles:
-    //  - viewer: nobody signed in. Reads only the public_* copies, which hold what search needs.
-    //  - member: signed in, with an active /members/{uid} document. Reads everything, changes nothing.
+    //  - viewer: nobody signed in. Reads only the public_* copies, and can register a seized shipment.
+    //  - member: signed in, with an active /members/{uid} document. Reads everything, works on seized shipments.
     //  - admin:  signed in, with an /admins/{uid} document. Reads and changes everything.
     // Signing up alone gives no access: only an admin can write /members, and /admins is console only.
     function isAdmin() {
@@ -35,6 +35,80 @@ service cloud.firestore {
     match /public_branches/{id} {
       allow read: if true;
       allow create, update: if isAdmin() && onlyFields(['name', 'area', 'agentIds']);
+      allow delete: if isAdmin();
+    }
+
+    // Shipments taken from the courier by force. The document id is the waybill, so a shipment has one
+    // case and the first registration wins. Branches register without signing in and read only the
+    // public copy; members take a free case and work on it. Both documents are written in one batch,
+    // and each one is refused unless it matches the other.
+    // Keep the public fields in step with PUBLIC_CASE_FIELDS in src/lib/seized.ts.
+    function publicCase(d) {
+      return {
+        'waybill': d.waybill, 'secondWaybill': d.secondWaybill, 'shipperAccount': d.shipperAccount,
+        'agency': d.agency, 'branch': d.branch, 'scenario': d.scenario, 'submittedAt': d.submittedAt,
+        'status': d.status, 'assigneeName': d.assigneeName, 'closedAt': d.closedAt
+      };
+    }
+    function text(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function optText(v, max) { return v == null || text(v, max); }
+    function optAmount(v) { return v == null || (v is number && v >= 0 && v < 1000000); }
+    function closedStatus(s) { return s in ['solved', 'not_solved']; }
+
+    function workFields() {
+      return ['status', 'contracted', 'receiverPhone', 'shipperComment', 'receiverComment', 'amountTaken',
+              'codAmount', 'deductionParty', 'assigneeId', 'assigneeName', 'closedAt'];
+    }
+    function branchFields() {
+      return ['waybill', 'secondWaybill', 'shipperAccount', 'shipperName', 'agency', 'branch', 'scenario',
+              'details', 'respondent', 'submittedAt'];
+    }
+    function newCase(id, d) {
+      return d.keys().hasOnly(branchFields().concat(workFields()))
+        && d.keys().hasAll(branchFields().concat(workFields()))
+        && d.waybill == id && id.matches('^JEG[0-9]{12}$')
+        && (d.secondWaybill == null || (d.secondWaybill.matches('^JEG[0-9]{12}$') && d.secondWaybill != id))
+        && (d.shipperAccount == null || d.shipperAccount.matches('^J[0-9]{10}$'))
+        && optText(d.shipperName, 120) && text(d.agency, 40) && text(d.branch, 60)
+        && d.scenario in ['returned', 'unpaid', 'swapped', 'courier']
+        && text(d.details, 2000) && text(d.respondent, 80)
+        && d.submittedAt == request.time && d.status == 'pending'
+        && d.contracted == null && d.receiverPhone == null && d.shipperComment == null
+        && d.receiverComment == null && d.amountTaken == null && d.codAmount == null
+        && d.deductionParty == null && d.assigneeId == null && d.assigneeName == null && d.closedAt == null;
+    }
+    function caseWork(old, d) {
+      return d.diff(old).affectedKeys().hasOnly(workFields())
+        && d.status in ['pending', 'waiting_shipper', 'waiting_customer', 'solved', 'not_solved']
+        && (d.contracted == null || d.contracted is bool)
+        && optText(d.receiverPhone, 30) && optText(d.shipperComment, 2000) && optText(d.receiverComment, 2000)
+        && optAmount(d.amountTaken) && optAmount(d.codAmount)
+        && (d.deductionParty == null || d.deductionParty in ['shipper', 'branch', 'none'])
+        && optText(d.assigneeName, 80) && (d.assigneeId == null) == (d.assigneeName == null)
+        && (closedStatus(d.status)
+          ? d.closedAt == (closedStatus(old.status) ? old.closedAt : request.time)
+          : d.closedAt == null);
+    }
+    // A member works on their own cases, and takes only cases nobody has.
+    function ownCase(old, d) {
+      return old.assigneeId in [null, request.auth.uid] && d.assigneeId in [null, request.auth.uid]
+        && (old.assigneeId != null || d.assigneeId != null)
+        && (d.assigneeName in [null, old.assigneeName]
+          || d.assigneeName == get(/databases/$(database)/documents/members/$(request.auth.uid)).data.name);
+    }
+    match /seized_shipments/{id} {
+      function mirrored() {
+        return getAfter(/databases/$(database)/documents/public_seized_shipments/$(id)).data == publicCase(request.resource.data);
+      }
+      allow read: if isAdmin() || isMember();
+      allow create: if newCase(id, request.resource.data) && mirrored();
+      allow update: if caseWork(resource.data, request.resource.data) && mirrored()
+        && (isAdmin() || (isMember() && ownCase(resource.data, request.resource.data)));
+      allow delete: if isAdmin();
+    }
+    match /public_seized_shipments/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data == publicCase(getAfter(/databases/$(database)/documents/seized_shipments/$(id)).data);
       allow delete: if isAdmin();
     }
 

@@ -28,6 +28,8 @@ export interface SessionUser {
   email: string | null;
   /** "viewer" here means: signed in, but not (or no longer) a member. */
   role: Role;
+  /** The name an admin gave this member. */
+  name?: string;
   /** Set when the role couldn't be checked, e.g. no connection. */
   roleError?: string;
 }
@@ -92,9 +94,10 @@ function firebaseRepo(): Repo {
       await batch.commit();
     }
   };
-  const roleOf = async (uid: string): Promise<Role> => {
-    if ((await getDoc(doc(db, "admins", uid))).exists()) return "admin";
-    return (await getDoc(doc(db, "members", uid))).data()?.active === true ? "member" : "viewer";
+  const accessOf = async (uid: string): Promise<Pick<SessionUser, "role" | "name">> => {
+    if ((await getDoc(doc(db, "admins", uid))).exists()) return { role: "admin" };
+    const m = (await getDoc(doc(db, "members", uid))).data();
+    return m?.active === true ? { role: "member", name: m.name } : { role: "viewer" };
   };
 
   return {
@@ -142,7 +145,7 @@ function firebaseRepo(): Repo {
         if (!u) return cb(null);
         const session: SessionUser = { uid: u.uid, email: u.email, role: "viewer" };
         try {
-          session.role = await roleOf(u.uid);
+          Object.assign(session, await accessOf(u.uid));
         } catch (e) {
           session.roleError = (e as Error).message;
         }
@@ -257,7 +260,7 @@ function localRepo(): Repo {
       const saved = JSON.parse(localStorage.getItem(AUTH_KEY) || "null") as { email: string } | null;
       if (!saved) return null;
       const m = readMembers().find((x) => x.email.toLowerCase() === saved.email.toLowerCase());
-      return { uid: m?.id ?? "local", email: saved.email, role: !m ? "admin" : m.active ? "member" : "viewer" };
+      return { uid: m?.id ?? "local", email: saved.email, name: m?.name, role: !m ? "admin" : m.active ? "member" : "viewer" };
     } catch {
       return null;
     }

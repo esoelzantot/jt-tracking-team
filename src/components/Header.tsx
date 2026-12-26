@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Building2, LayoutGrid, LogIn, LogOut, Search, Users } from "lucide-react";
+import { Building2, LayoutGrid, LogIn, LogOut, PackageX, Search, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -17,6 +17,7 @@ export function Header() {
   const { authReady, user, role, repo } = useStore();
   const all: { href: string; label: string; icon: typeof Search; need: Role }[] = [
     { href: "/", label: t("navSearch"), icon: Search, need: "viewer" },
+    { href: "/seized", label: t("navSeized"), icon: PackageX, need: "viewer" },
     { href: "/agents", label: t("navAgents"), icon: Users, need: "member" },
     { href: "/branches", label: t("navBranches"), icon: Building2, need: "member" },
     { href: "/dashboard", label: t("navDashboard"), icon: LayoutGrid, need: "admin" },
@@ -73,14 +74,14 @@ export function Header() {
         </div>
       </header>
 
-      {/* mobile bottom nav; pointless for viewers, who only have search */}
-      {links.length > 1 && <nav className="fixed inset-x-3 bottom-3 z-40 grid auto-cols-fr grid-flow-col rounded-2xl border border-line bg-surface/95 p-1 shadow-xl backdrop-blur md:hidden">
+      {/* mobile bottom nav */}
+      <nav className="fixed inset-x-3 bottom-3 z-40 grid auto-cols-fr grid-flow-col rounded-2xl border border-line bg-surface/95 p-1 shadow-xl backdrop-blur md:hidden">
         {links.map((l) => (
           <Link
             key={l.href}
             href={l.href}
             className={cn(
-              "flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold",
+              "flex flex-col items-center gap-0.5 whitespace-nowrap rounded-xl py-2 text-[11px] font-bold",
               isActive(l.href) ? "bg-jt text-white" : "text-ink-2",
             )}
           >
@@ -88,7 +89,7 @@ export function Header() {
             {l.label}
           </Link>
         ))}
-      </nav>}
+      </nav>
     </>
   );
 }

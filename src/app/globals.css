@@ -197,3 +197,44 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-float, .animate-dash { animation: none; }
 }
+
+/* Chequered finish line on the seized shipments road */
+.finish-line {
+  background: conic-gradient(var(--ink) 25%, #fff 0 50%, var(--ink) 0 75%, #fff 0) 0 0 / 12px 12px;
+}
+
+/* A torn-off stub: two notches where the perforation meets the edge of the card */
+.ticket {
+  position: relative;
+}
+.ticket-stub {
+  border-inline-end: 2px dashed var(--line);
+}
+@media (width >= 48rem) {
+  .ticket::before,
+  .ticket::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: calc(13rem - 0.625rem);
+    width: 1.125rem;
+    height: 0.625rem;
+    background: var(--bg);
+    border: 1px solid var(--line);
+  }
+  .ticket::before {
+    top: -1px;
+    border-top: 0;
+    border-radius: 0 0 1rem 1rem;
+  }
+  .ticket::after {
+    bottom: -1px;
+    border-bottom: 0;
+    border-radius: 1rem 1rem 0 0;
+  }
+}
+@media (width < 48rem) {
+  .ticket-stub {
+    border-inline-end: 0;
+    border-bottom: 2px dashed var(--line);
+  }
+}

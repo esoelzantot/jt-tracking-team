@@ -10,6 +10,8 @@ account manager, the support agent who covers them, and the pickup branch stats.
 - **Shared branches** (e.g. GI-Project BR): each client has its own account manager; unassigned clients are flagged.
 - **Agents** directory with generated avatars (male / female / hijab), branches, clients and workload.
 - **Branches** list with volume, customers and agents.
+- **Taken by force** (`/seized`): shipments a customer took from the courier by force. Branches register them without
+  signing in, members take a case and work on it, and a three-working-day road shows what is due and what is overdue.
 - **Dashboard** (admins only): members and their access, overview, clients / agents / branches CRUD, bulk assign, Excel import and export.
 - **Roles**: search is open to everyone, agents and branches need a member account (see below).
 - Arabic (RTL) + English, mobile-first.
@@ -25,8 +27,8 @@ Without Firebase keys the app runs in **demo mode** (data is kept in the browser
 ## Roles
 | Role | Who | Sees |
 |---|---|---|
-| Viewer | anyone, not signed in | Search only: client name, code and branch; agent name, ID and status |
-| Member | signed in, with an active `members/{uid}` | Search with phones and notes, agents, branches |
+| Viewer | anyone, not signed in | Search: client name, code and branch; agent name, ID and status. Registers seized shipments and sees the main facts of each case |
+| Member | signed in, with an active `members/{uid}` | Search with phones and notes, agents, branches. Takes free seized shipments and works on them |
 | Admin | signed in, with an `admins/{uid}` | Everything, and the dashboard |
 
 Firestore rules can't hide single fields, so viewers read separate copies (`public_clients`, `public_agents`,
@@ -61,3 +63,11 @@ Branches whose agents were not edited follow the sheet, and an agent whose ID wa
 | `clients` | client code | name, code, branchId, agentId, supportAgentId, notes |
 | `agents` | agent ID | name, gender, hijab, status (`active`/`leave`/`off`), coverAgentId, phone, email, area, formerIds[] |
 | `branches` | slug of name | name, area, avgShipmentsPerDay, totalCustomers, agentIds[], sheetAgentIds[] |
+| `seized_shipments` | waybill | what the branch wrote, plus status, contracted, assignee, replies, amounts, deductionParty, closedAt |
+
+`public_seized_shipments` holds the part of each case visitors can read (`PUBLIC_CASE_FIELDS` in `src/lib/seized.ts`).
+The rules refuse any write where the two copies differ. The document id is the waybill, so a shipment is registered
+once and the first registration wins. Anyone with the link can register a shipment.
+
+Due dates are 3 working days, with Friday and Saturday off; public holidays are not known to the app. The clock stops when
+a case is marked solved or not solved. Delivery branches are listed in `src/lib/deliveryBranches.ts`.

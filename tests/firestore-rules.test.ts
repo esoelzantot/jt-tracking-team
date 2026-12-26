@@ -8,11 +8,14 @@ import {
   getDocs,
   getFirestore,
   setDoc,
+  serverTimestamp,
   setLogLevel,
+  writeBatch,
   type Firestore,
 } from "firebase/firestore";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { toPublic } from "@/lib/access";
+import { EMPTY_WORK, pickPublic } from "@/lib/seized";
 
 // Runs only inside the emulator: npm run test:rules
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
@@ -46,17 +49,18 @@ describe.skipIf(!emulator)("firestore.rules", () => {
   };
   const denied = (p: Promise<unknown>) => expect(p).rejects.toMatchObject({ code: "permission-denied" });
 
-  let visitor: Firestore, member: Firestore, stopped: Firestore, stranger: Firestore, admin: Firestore;
+  let visitor: Firestore, member: Firestore, other: Firestore, stopped: Firestore, stranger: Firestore, admin: Firestore;
   beforeAll(async () => {
     setLogLevel("silent");
     await seed("admins/admin", {});
-    await seed("members/member", { active: { booleanValue: true } });
+    await seed("members/member", { active: { booleanValue: true }, name: { stringValue: "Aya" } });
+    await seed("members/other", { active: { booleanValue: true }, name: { stringValue: "Omar" } });
     await seed("members/stopped", { active: { booleanValue: false } });
     for (const c of FULL) {
       await seed(`${c}/x`, { name: { stringValue: "x" } });
       await seed(`public_${c}/x`, { name: { stringValue: "x" } });
     }
-    [visitor, member, stopped, stranger, admin] = [null, "member", "stopped", "stranger", "admin"].map(as);
+    [visitor, member, other, stopped, stranger, admin] = [null, "member", "other", "stopped", "stranger", "admin"].map(as);
   });
   afterAll(() => Promise.all(apps.map(deleteApp)));
 
@@ -104,9 +108,101 @@ describe.skipIf(!emulator)("firestore.rules", () => {
   });
 
   it("shows the member list to admins only, and each member their own record", async () => {
-    expect((await getDocs(collection(admin, "members"))).size).toBe(2);
+    expect((await getDocs(collection(admin, "members"))).size).toBe(3);
     await denied(getDocs(collection(member, "members")));
     await denied(getDoc(doc(member, "members", "stopped")));
     expect((await getDoc(doc(member, "members", "member"))).exists()).toBe(true);
+  });
+
+  describe("seized shipments", () => {
+    const FULL_COL = "seized_shipments";
+    const PUBLIC = "public_seized_shipments";
+    const wb = (n: number) => `JEG${String(n).padStart(12, "0")}`;
+    const record = (id: string, over: object = {}) => ({
+      waybill: id, secondWaybill: null, shipperAccount: "J0086000001", shipperName: null, agency: "Cairo AG", branch: "CA-Badr BR",
+      scenario: "returned", details: "details", respondent: "Sam", ...EMPTY_WORK, submittedAt: serverTimestamp(),
+      assigneeId: null, assigneeName: null, closedAt: null, ...over,
+    });
+    const register = (db: Firestore, id: string, over: object = {}, pubOver: object = {}) => {
+      const b = writeBatch(db);
+      b.set(doc(db, FULL_COL, id), record(id, over));
+      b.set(doc(db, PUBLIC, id), { ...pickPublic(record(id, over)), ...pubOver });
+      return b.commit();
+    };
+    const work = (db: Firestore, id: string, patch: object) => {
+      const b = writeBatch(db);
+      b.update(doc(db, FULL_COL, id), patch);
+      const pub = pickPublic(patch);
+      if (Object.keys(pub).length) b.update(doc(db, PUBLIC, id), pub);
+      return b.commit();
+    };
+    const take = (db: Firestore, id: string, uid: string, name: string) => work(db, id, { assigneeId: uid, assigneeName: name });
+
+    it("lets a branch register without signing in, once per shipment", async () => {
+      await register(visitor, wb(1));
+      await denied(register(visitor, wb(1)));
+      await denied(register(member, wb(1)));
+      await denied(register(admin, wb(1)));
+      await register(member, wb(2));
+    });
+
+    it("refuses bad or pre-filled registrations", async () => {
+      await denied(register(visitor, "JEG123"));
+      for (const over of [
+        { waybill: wb(9) }, { secondWaybill: wb(3) }, { shipperAccount: "unknown" }, { scenario: "x" }, { details: "" },
+        { details: "x".repeat(2001) }, { status: "solved" }, { assigneeId: "member", assigneeName: "Aya" }, { submittedAt: new Date(2020, 1, 1) },
+        { amountTaken: 5 }, { extra: 1 },
+      ])
+        await denied(register(visitor, wb(3), over));
+      await denied(register(visitor, wb(3), {}, { branch: "other" }));
+      await denied(register(visitor, wb(3), {}, { details: "leak" }));
+      await denied(setDoc(doc(visitor, FULL_COL, wb(3)), record(wb(3))));
+      await denied(setDoc(doc(visitor, PUBLIC, wb(3)), pickPublic(record(wb(3)))));
+    });
+
+    it("shows visitors the public copy only, and lets them change nothing", async () => {
+      expect((await getDocs(collection(visitor, PUBLIC))).empty).toBe(false);
+      for (const db of [visitor, stopped, stranger]) {
+        await denied(getDocs(collection(db, FULL_COL)));
+        await denied(work(db, wb(1), { status: "waiting_shipper" }));
+        await denied(deleteDoc(doc(db, PUBLIC, wb(1))));
+      }
+      expect((await getDocs(collection(member, FULL_COL))).empty).toBe(false);
+    });
+
+    it("lets a member take a free case, work on it and give it back", async () => {
+      await denied(work(member, wb(1), { status: "waiting_shipper" }));
+      await denied(take(member, wb(1), "other", "Omar"));
+      await denied(take(member, wb(1), "member", "Someone else"));
+      await take(member, wb(1), "member", "Aya");
+      await denied(take(other, wb(1), "other", "Omar"));
+      await denied(work(other, wb(1), { status: "waiting_shipper" }));
+      await work(member, wb(1), { ...EMPTY_WORK, status: "waiting_shipper", contracted: true, amountTaken: 500, receiverPhone: "01000000000" });
+      await denied(work(member, wb(1), { amountTaken: -1 }));
+      await denied(work(member, wb(1), { details: "rewritten" }));
+      await denied(work(member, wb(1), { submittedAt: serverTimestamp() }));
+      await work(member, wb(1), { assigneeId: null, assigneeName: null });
+      await take(other, wb(1), "other", "Omar");
+    });
+
+    it("stamps the closing time once and clears it on reopening", async () => {
+      await denied(work(other, wb(1), { status: "solved" }));
+      await denied(work(other, wb(1), { status: "solved", closedAt: new Date(2020, 1, 1) }));
+      await work(other, wb(1), { status: "solved", closedAt: serverTimestamp() });
+      await denied(work(other, wb(1), { closedAt: serverTimestamp() }));
+      await work(other, wb(1), { status: "not_solved" });
+      await denied(work(other, wb(1), { status: "pending" }));
+      await work(other, wb(1), { status: "pending", closedAt: null });
+    });
+
+    it("lets an admin free someone's case, and only an admin delete", async () => {
+      await work(admin, wb(1), { assigneeId: null, assigneeName: null });
+      await take(admin, wb(1), "admin", "Admin");
+      await denied(deleteDoc(doc(member, FULL_COL, wb(1))));
+      const b = writeBatch(admin);
+      for (const c of [FULL_COL, PUBLIC]) b.delete(doc(admin, c, wb(1)));
+      await b.commit();
+      expect((await getDoc(doc(visitor, PUBLIC, wb(1)))).exists()).toBe(false);
+    });
   });
 });
