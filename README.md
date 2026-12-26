@@ -54,6 +54,9 @@ To run the app against the emulators, set `NEXT_PUBLIC_FIREBASE_EMULATORS=1` and
    that first visit creates the public search data. Until then, search is empty for visitors.
 5. Sign in on `/dashboard` → **Import Excel** → drop the Tracking Team sheet → **Merge**.
 
+To add new data, download the empty template from the same tab, fill it in and import it with **Merge**.
+**Replace everything** deletes whatever is not in the file.
+
 Re-importing later with **Merge** keeps the assignments, support agents, statuses, phones and branch agents edited in the dashboard.
 Branches whose agents were not edited follow the sheet, and an agent whose ID was changed in the dashboard is still recognised.
 

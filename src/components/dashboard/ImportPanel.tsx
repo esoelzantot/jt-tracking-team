@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Upload } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { useI18n } from "@/lib/i18n";
@@ -18,6 +18,7 @@ export function ImportPanel({ notify }: { notify: (m: string) => void }) {
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [preparing, setPreparing] = useState(false);
 
   const read = async (file: File) => {
     setDone(false);
@@ -34,7 +35,7 @@ export function ImportPanel({ notify }: { notify: (m: string) => void }) {
 
   const apply = async (replace: boolean) => {
     if (!source) return;
-    if (replace && !confirm(t("confirmDelete"))) return;
+    if (replace && !confirm(t("confirmReplace"))) return;
     setBusy(true);
     try {
       // Parsed again so it uses the data as it is now, and the chosen mode.
@@ -46,6 +47,20 @@ export function ImportPanel({ notify }: { notify: (m: string) => void }) {
       notify(`${t("error")}: ${(e as Error).message}`);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const getTemplate = async () => {
+    setPreparing(true);
+    try {
+      // Loaded on demand: the styling library is large and only needed here.
+      const { downloadImportTemplate } = await import("@/lib/importTemplate");
+      await downloadImportTemplate();
+      notify(t("exported"));
+    } catch (e) {
+      notify(`${t("error")}: ${(e as Error).message}`);
+    } finally {
+      setPreparing(false);
     }
   };
 
@@ -119,7 +134,18 @@ export function ImportPanel({ notify }: { notify: (m: string) => void }) {
           <div className="font-extrabold">{fileName || t("dropFile")}</div>
           <div className="text-xs text-ink-3">VIP Customers · Branches</div>
         </button>
-        <input ref={input} type="file" accept=".xlsx,.xls" hidden onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
+        <input
+          ref={input}
+          type="file"
+          accept=".xlsx,.xls"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) read(f);
+            // Lets the same file be chosen again after it was corrected in Excel.
+            e.target.value = "";
+          }}
+        />
 
         {report && (
           <div className="card space-y-4 p-5">
@@ -171,15 +197,26 @@ export function ImportPanel({ notify }: { notify: (m: string) => void }) {
         )}
       </div>
 
-      <div className="card h-fit space-y-3 p-5">
-        <h3 className="font-extrabold">{t("export")}</h3>
-        <p className="text-sm text-ink-2">
-          {store.clients.length} {t("clients")} · {store.agents.length} {t("agents")} · {store.branches.length} {t("branches")}
-        </p>
-        <button onClick={exportXlsx} disabled={!store.clients.length} className="btn btn-soft w-full">
-          <Download className="size-4" />
-          {t("export")}
-        </button>
+      <div className="space-y-4">
+        <div className="card space-y-3 p-5">
+          <h3 className="font-extrabold">{t("template")}</h3>
+          <p className="text-sm text-ink-2">{t("templateBody")}</p>
+          <button onClick={getTemplate} disabled={preparing} className="btn btn-primary w-full">
+            {preparing ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+            {preparing ? t("exporting") : t("downloadTemplate")}
+          </button>
+        </div>
+
+        <div className="card space-y-3 p-5">
+          <h3 className="font-extrabold">{t("export")}</h3>
+          <p className="text-sm text-ink-2">
+            {store.clients.length} {t("clients")} · {store.agents.length} {t("agents")} · {store.branches.length} {t("branches")}
+          </p>
+          <button onClick={exportXlsx} disabled={!store.clients.length} className="btn btn-soft w-full">
+            <Download className="size-4" />
+            {t("export")}
+          </button>
+        </div>
       </div>
     </div>
   );

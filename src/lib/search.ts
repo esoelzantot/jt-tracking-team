@@ -1,5 +1,5 @@
 import Fuse from "fuse.js";
-import type { Client } from "./types";
+import type { Agent, Client } from "./types";
 import { normalize } from "./utils";
 
 interface Indexed {
@@ -71,4 +71,15 @@ export function buildIndex(clients: Client[]) {
     if (q.length < 4) return [];
     return fuse.search(q, { limit: Math.min(limit, 8) }).map((r) => r.item.c);
   };
+}
+
+/** Agents whose name has every typed word, or whose ID contains the text (with or without the # shown on the cards). */
+export function searchAgents(agents: Agent[], raw: string): Agent[] {
+  const q = normalize(raw).replace(/^#\s*/, "");
+  if (!q) return agents;
+  const words = q.split(" ");
+  return agents.filter((a) => {
+    const name = normalize(a.name);
+    return words.every((w) => name.includes(w)) || a.id.toLowerCase().includes(q);
+  });
 }

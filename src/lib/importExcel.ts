@@ -180,8 +180,9 @@ export function parseWorkbook(data: ArrayBuffer, existing?: Dataset, mode: "merg
     const branchName = clean(r[iCBranch]);
     let branchId: string | null = branchName ? slugify(branchName) : null;
     if (branchId && !branches.has(branchId)) {
-      unknownBranches.add(branchName);
       const prev = mode === "merge" ? existingBranches.get(branchId) : undefined;
+      // A branch the dashboard already has is fine; a new name may be a typo, so it is reported.
+      if (!prev) unknownBranches.add(branchName);
       branches.set(
         branchId,
         prev
@@ -206,7 +207,7 @@ export function parseWorkbook(data: ArrayBuffer, existing?: Dataset, mode: "merg
   }
   if (duplicates) warnings.push(`${duplicates} duplicate client code(s) — the last row was kept.`);
   if (unknownBranches.size)
-    warnings.push(`Branches used by clients but missing in the branches sheet: ${[...unknownBranches].join(", ")}.`);
+    warnings.push(`Branches used by clients but missing in the branches sheet and the dashboard: ${[...unknownBranches].join(", ")}.`);
 
   const dataset: Dataset = { clients: [...clients.values()], agents: [...agents.values()], branches: [...branches.values()] };
   const unassigned = dataset.clients.filter((c) => !c.agentId).length;

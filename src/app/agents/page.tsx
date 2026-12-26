@@ -7,8 +7,9 @@ import { useMemo, useState } from "react";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { NoDataState, StatusBadge } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
+import { searchAgents } from "@/lib/search";
 import { useStore } from "@/lib/store";
-import { cn, coverageOf, fmt, normalize } from "@/lib/utils";
+import { cn, coverageOf, fmt } from "@/lib/utils";
 
 export default function AgentsPage() {
   const { t, lang } = useI18n();
@@ -18,10 +19,8 @@ export default function AgentsPage() {
   const areas = useMemo(() => [...new Set(store.agents.map((a) => a.area).filter(Boolean))] as string[], [store.agents]);
 
   const list = useMemo(() => {
-    const nq = normalize(q);
-    return store.agents
+    return searchAgents(store.agents, q)
       .filter((a) => area === "all" || a.area === area)
-      .filter((a) => !nq || normalize(a.name).includes(nq) || a.id.includes(nq))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [store.agents, q, area]);
 

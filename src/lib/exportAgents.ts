@@ -1,4 +1,5 @@
 import type { Anchor, Borders, Cell, Fill, Worksheet } from "exceljs";
+import { downloadXlsx } from "./download";
 import type { AgentStatus, Client, Dataset } from "./types";
 
 const RED = "FFE3222B";
@@ -285,12 +286,5 @@ export async function downloadAgentsWorkbook(data: Dataset) {
     .catch(() => undefined);
   const now = new Date();
   const buffer = await buildAgentsWorkbook(data, { logo, now });
-  const url = URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `agents-report-${now.toLocaleDateString("en-CA")}.xlsx`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  downloadXlsx(buffer, `agents-report-${now.toLocaleDateString("en-CA")}.xlsx`);
 }
