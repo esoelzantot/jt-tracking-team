@@ -60,7 +60,7 @@ export default function AgentsPage() {
           const primaryCount = store.clients.filter((c) => c.agentId === a.id).length;
           const cov = coverageOf(a.id, store);
           const away = a.status !== "active";
-          const warn = away && (cov.groups.length === 0 || cov.uncovered > 0);
+          const warn = away && (cov.groups.length === 0 || cov.unavailable > 0);
           return (
             <motion.div
               key={a.id}

@@ -15,8 +15,7 @@ export function Overview({ go }: { go: (tab: string, filter?: string) => void })
   const away = store.agents.filter((a) => a.status !== "active");
   // away agents that still have clients nobody backs up
   const awayNoCover = away.filter((a) => {
-    const cov = coverageOf(a.id, store);
-    return cov.total > 0 && (cov.uncovered > 0 || !cov.groups.some((g) => g.agent.status === "active"));
+    return coverageOf(a.id, store).unavailable > 0;
   });
   const volume = store.branches.reduce((s, b) => s + b.avgShipmentsPerDay, 0);
   const top = [...store.branches].sort((a, b) => b.avgShipmentsPerDay - a.avgShipmentsPerDay).slice(0, 8);

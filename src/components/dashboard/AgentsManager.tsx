@@ -56,6 +56,8 @@ export function AgentsManager({ notify }: { notify: (m: string) => void }) {
       if (originalId && originalId !== id) {
         // ID changed (e.g. replacing a temporary ID): move every reference to the new ID.
         delete next.tempId;
+        // Remembered so re-importing a sheet that still has the old ID (or none) finds this agent.
+        next.formerIds = [...new Set([...(agent.formerIds ?? []), originalId])].filter((x) => x !== id);
         const clients = store.clients
           .filter((c) => c.agentId === originalId || c.supportAgentId === originalId)
           .map((c) => ({ ...c, agentId: c.agentId === originalId ? id : c.agentId, supportAgentId: c.supportAgentId === originalId ? id : c.supportAgentId }));
