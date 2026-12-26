@@ -1,9 +1,12 @@
 import {
   collection,
   doc,
+  getCountFromServer,
   getDocFromServer,
   getDocsFromServer,
   onSnapshot,
+  orderBy,
+  query,
   serverTimestamp,
   Timestamp,
   writeBatch,
@@ -32,7 +35,7 @@ export interface SeizedRepo {
 const COL = "seized_shipments";
 const PUBLIC_COL = "public_seized_shipments";
 
-/** Adds what older public copies are missing, and returns how many changed. Admins only. */
+/** Adds what older public copies are missing, and returns how many changed. Members and admins. */
 export async function syncPublicCases(db: Firestore): Promise<number> {
   const [source, copy] = await Promise.all([COL, PUBLIC_COL].map((c) => getDocsFromServer(collection(db, c))));
   const details = new Map(copy.docs.map((d) => [d.id, d.data().details]));
@@ -44,6 +47,14 @@ export async function syncPublicCases(db: Firestore): Promise<number> {
     await batch.commit();
   }
   return stale.length;
+}
+
+/** Cheap check for public copies without a description: sorting by a field leaves out documents that don't have it. */
+export async function publicCasesOutOfDate(db: Firestore): Promise<boolean> {
+  const [all, described] = await Promise.all(
+    [collection(db, COL), query(collection(db, PUBLIC_COL), orderBy("details"))].map(async (q) => (await getCountFromServer(q)).data().count),
+  );
+  return described < all;
 }
 
 const newRecord = (c: NewSeizedCase, now: unknown) => ({
@@ -73,10 +84,25 @@ function firebaseSeized(): SeizedRepo {
     await batch.commit();
   };
 
+  let checked = false;
+  /** Cases registered before branches could read the description get it the first time the team opens the page. */
+  const repairPublic = async () => {
+    if (checked) return;
+    checked = true;
+    try {
+      if (await publicCasesOutOfDate(db)) await syncPublicCases(db);
+    } catch (e) {
+      // The page works without it, and the next visit tries again.
+      console.warn("Could not update the public copies of the cases", e);
+    }
+  };
+
   return {
     subscribe(role, cb, onError) {
+      const isMember = hasRole(role, "member");
+      if (isMember) void repairPublic();
       return onSnapshot(
-        collection(db, hasRole(role, "member") ? COL : PUBLIC_COL),
+        collection(db, isMember ? COL : PUBLIC_COL),
         (snap) => cb(snap.docs.map((d) => fromDoc(d.id, d.data({ serverTimestamps: "estimate" })))),
         onError,
       );

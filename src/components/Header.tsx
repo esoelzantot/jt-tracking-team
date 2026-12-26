@@ -30,7 +30,7 @@ export function Header() {
       {!firebaseEnabled && (
         <div className="bg-jt-50 px-4 py-1.5 text-center text-xs font-bold text-jt-700">{t("demoMode")}</div>
       )}
-      <header className="sticky top-0 z-40 border-b border-line/70 bg-surface/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 bg-surface/90 shadow-[var(--shadow-bar)] backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4">
           <Link href="/" className="flex items-center gap-2.5">
             <Image src="/brand/logo-square.jpg" alt="J&T Express" width={40} height={40} className="size-10 rounded-xl object-cover" />
@@ -51,7 +51,7 @@ export function Header() {
                 )}
               >
                 {isActive(l.href) && (
-                  <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-xl bg-jt shadow-lg shadow-ink/10" transition={{ type: "spring", damping: 28, stiffness: 380 }} />
+                  <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-xl bg-jt shadow-sm shadow-ink/10" transition={{ type: "spring", damping: 28, stiffness: 380 }} />
                 )}
                 <l.icon className="relative size-4" />
                 <span className="relative">{l.label}</span>
@@ -75,7 +75,7 @@ export function Header() {
       </header>
 
       {/* mobile bottom nav */}
-      <nav className="fixed inset-x-3 bottom-3 z-40 grid auto-cols-fr grid-flow-col rounded-2xl border border-line bg-surface/95 p-1 shadow-xl backdrop-blur md:hidden">
+      <nav className="fixed inset-x-3 bottom-3 z-40 grid auto-cols-fr grid-flow-col rounded-2xl border border-line bg-surface/95 p-1 shadow-[var(--shadow-bar)] backdrop-blur md:hidden">
         {links.map((l) => (
           <Link
             key={l.href}

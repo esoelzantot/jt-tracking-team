@@ -16,7 +16,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { toPublic } from "@/lib/access";
 import { EMPTY_WORK, pickPublic } from "@/lib/seized";
-import { syncPublicCases } from "@/lib/seizedRepo";
+import { publicCasesOutOfDate, syncPublicCases } from "@/lib/seizedRepo";
 
 // Runs only inside the emulator: npm run test:rules
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
@@ -210,9 +210,12 @@ describe.skipIf(!emulator)("firestore.rules", () => {
       b.update(doc(member, FULL_COL, wb(7)), claim);
       b.update(doc(member, PUBLIC, wb(7)), { assigneeName: "Aya", details: "x" });
       await b.commit();
-      // Without a description again, the admin's refresh fills in every copy.
+      // Without a description again, any member's visit fills in every copy.
       await seed(`${PUBLIC}/${wb(7)}`, { ...old, assigneeName: { stringValue: "Aya" } });
-      expect(await syncPublicCases(admin)).toBe(1);
+      expect(await publicCasesOutOfDate(member)).toBe(true);
+      await denied(syncPublicCases(visitor));
+      expect(await syncPublicCases(member)).toBe(1);
+      expect(await publicCasesOutOfDate(member)).toBe(false);
       expect(await syncPublicCases(admin)).toBe(0);
       expect((await getDoc(doc(visitor, PUBLIC, wb(7)))).data()?.details).toBe("x");
     });
