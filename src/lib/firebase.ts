@@ -1,6 +1,7 @@
-import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
+import { deleteApp, getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
+import { connectAuthEmulator, getAuth, inMemoryPersistence, initializeAuth, type Auth } from "firebase/auth";
 import {
+  connectFirestoreEmulator,
   initializeFirestore,
   getFirestore,
   persistentLocalCache,
@@ -20,6 +21,10 @@ const config = {
 /** When no Firebase config is present the app runs in local demo mode (browser storage only). */
 export const firebaseEnabled = Boolean(config.apiKey && config.projectId);
 
+/** Local testing against `firebase emulators:start` instead of the live project. */
+const useEmulators = process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1";
+const AUTH_EMULATOR = "http://127.0.0.1:9099";
+
 let app: FirebaseApp | null = null;
 let db: Firestore | null = null;
 let auth: Auth | null = null;
@@ -34,6 +39,25 @@ export function getFirebase() {
       ? initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })
       : getFirestore(app);
     auth = getAuth(app);
+    if (fresh && useEmulators) {
+      connectFirestoreEmulator(db, "127.0.0.1", 8080);
+      connectAuthEmulator(auth, AUTH_EMULATOR, { disableWarnings: true });
+    }
   }
   return { app, db: db!, auth: auth! };
+}
+
+/**
+ * Runs `fn` with a second, throwaway Auth instance. Creating an account signs that instance in
+ * as the new user, so the admin's own session is left alone.
+ */
+export async function withSecondaryAuth<T>(fn: (auth: Auth) => Promise<T>): Promise<T> {
+  const second = initializeApp(config, `accounts-${Date.now()}`);
+  try {
+    const secondAuth = initializeAuth(second, { persistence: inMemoryPersistence });
+    if (useEmulators) connectAuthEmulator(secondAuth, AUTH_EMULATOR, { disableWarnings: true });
+    return await fn(secondAuth);
+  } finally {
+    await deleteApp(second);
+  }
 }

@@ -1,16 +1,47 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Admins = Firebase Auth users whose uid is listed in /admins/{uid}.
+    // Three roles:
+    //  - viewer: nobody signed in. Reads only the public_* copies, which hold what search needs.
+    //  - member: signed in, with an active /members/{uid} document. Reads everything, changes nothing.
+    //  - admin:  signed in, with an /admins/{uid} document. Reads and changes everything.
+    // Signing up alone gives no access: only an admin can write /members, and /admins is console only.
     function isAdmin() {
       return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    function isMember() {
+      return request.auth != null && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.active == true;
+    }
 
-    // The team can search without signing in; only admins can change data.
-    match /clients/{id}  { allow read: if true; allow write: if isAdmin(); }
-    match /agents/{id}   { allow read: if true; allow write: if isAdmin(); }
-    match /branches/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /clients/{id}  { allow read: if isAdmin() || isMember(); allow write: if isAdmin(); }
+    match /agents/{id}   { allow read: if isAdmin() || isMember(); allow write: if isAdmin(); }
+    match /branches/{id} { allow read: if isAdmin() || isMember(); allow write: if isAdmin(); }
 
+    // Public copies used by search without signing in. Keep the field lists in step with
+    // PUBLIC_FIELDS in src/lib/access.ts: a write with any other field (phone, notes…) is refused.
+    function onlyFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+    match /public_clients/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && onlyFields(['name', 'code', 'branchId', 'agentId', 'supportAgentId']);
+      allow delete: if isAdmin();
+    }
+    match /public_agents/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && onlyFields(['name', 'gender', 'hijab', 'status', 'coverAgentId']);
+      allow delete: if isAdmin();
+    }
+    match /public_branches/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin() && onlyFields(['name', 'area', 'agentIds']);
+      allow delete: if isAdmin();
+    }
+
+    match /members/{uid} {
+      allow get: if isAdmin() || (request.auth != null && request.auth.uid == uid);
+      allow list, write: if isAdmin();
+    }
     match /admins/{uid}  { allow read: if request.auth != null && request.auth.uid == uid; allow write: if false; }
   }
 }

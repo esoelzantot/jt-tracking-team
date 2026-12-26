@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n";
+import { useStore } from "@/lib/store";
 import type { AgentStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -79,6 +80,9 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
 
 export function NoDataState() {
   const { t } = useI18n();
+  const { role, error } = useStore();
+  // Only admins can import, so nobody else is sent to the dashboard.
+  if (role !== "admin") return <EmptyState title={error ? t("error") : t("emptyTitle")} body={t("emptyViewer")} />;
   return (
     <EmptyState
       title={t("emptyTitle")}

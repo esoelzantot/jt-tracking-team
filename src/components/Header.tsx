@@ -1,22 +1,27 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Building2, Search, Users } from "lucide-react";
+import { Building2, LayoutGrid, LogIn, LogOut, Search, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { hasRole, type Role } from "@/lib/access";
 import { firebaseEnabled } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
+import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export function Header() {
   const { t } = useI18n();
   const path = usePathname();
-  const links = [
-    { href: "/", label: t("navSearch"), icon: Search },
-    { href: "/agents", label: t("navAgents"), icon: Users },
-    { href: "/branches", label: t("navBranches"), icon: Building2 },
+  const { authReady, user, role, repo } = useStore();
+  const all: { href: string; label: string; icon: typeof Search; need: Role }[] = [
+    { href: "/", label: t("navSearch"), icon: Search, need: "viewer" },
+    { href: "/agents", label: t("navAgents"), icon: Users, need: "member" },
+    { href: "/branches", label: t("navBranches"), icon: Building2, need: "member" },
+    { href: "/dashboard", label: t("navDashboard"), icon: LayoutGrid, need: "admin" },
   ];
+  const links = all.filter((l) => hasRole(role, l.need));
   const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
   return (
@@ -52,11 +57,24 @@ export function Header() {
               </Link>
             ))}
           </nav>
+
+          {authReady &&
+            (user ? (
+              <button onClick={() => repo.signOut()} className="btn btn-ghost ms-auto md:ms-0" title={user.email ?? undefined}>
+                <LogOut className="size-4" />
+                {t("logout")}
+              </button>
+            ) : (
+              <Link href="/login" className="btn btn-soft ms-auto md:ms-0">
+                <LogIn className="size-4" />
+                {t("login")}
+              </Link>
+            ))}
         </div>
       </header>
 
-      {/* mobile bottom nav */}
-      <nav className="fixed inset-x-3 bottom-3 z-40 grid grid-cols-3 rounded-2xl border border-line bg-surface/95 p-1 shadow-xl backdrop-blur md:hidden">
+      {/* mobile bottom nav; pointless for viewers, who only have search */}
+      {links.length > 1 && <nav className="fixed inset-x-3 bottom-3 z-40 grid auto-cols-fr grid-flow-col rounded-2xl border border-line bg-surface/95 p-1 shadow-xl backdrop-blur md:hidden">
         {links.map((l) => (
           <Link
             key={l.href}
@@ -70,7 +88,7 @@ export function Header() {
             {l.label}
           </Link>
         ))}
-      </nav>
+      </nav>}
     </>
   );
 }

@@ -7,6 +7,7 @@ import { AgentAvatar } from "@/components/AgentAvatar";
 import { ClientProfileCard } from "@/components/ClientProfileCard";
 import { NoShipperFound } from "@/components/NoShipperFound";
 import { NoDataState, Rabbit } from "@/components/ui";
+import { hasRole } from "@/lib/access";
 import { useI18n } from "@/lib/i18n";
 import { buildIndex, queryKind } from "@/lib/search";
 import { useStore } from "@/lib/store";
@@ -88,6 +89,7 @@ export default function SearchPage() {
   const recentClients = recent.map((id) => store.clients.find((c) => c.id === id)).filter(Boolean) as Client[];
   const away = store.agents.filter((a) => a.status !== "active");
   const hasData = store.clients.length > 0;
+  const isMember = hasRole(store.role, "member");
   const Chevron = dir === "rtl" ? ChevronLeft : ChevronRight;
 
   return (
@@ -233,7 +235,7 @@ export default function SearchPage() {
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-3">
-          <div className="card p-4 lg:col-span-2">
+          <div className={cn("card p-4", isMember ? "lg:col-span-2" : "lg:col-span-3")}>
             <div className="mb-3 flex items-center gap-2 text-sm font-extrabold">
               <Clock className="size-4 text-jt" />
               {t("recent")}
@@ -255,7 +257,7 @@ export default function SearchPage() {
             )}
           </div>
 
-          <div className="card p-4">
+          {isMember && <div className="card p-4">
             <div className="mb-3 flex items-center justify-between text-sm font-extrabold">
               <span>{t("agentsAway")}</span>
               <span className="ltr-nums rounded-full bg-amber-100 px-2 text-xs text-amber-700">{away.length}</span>
@@ -297,7 +299,7 @@ export default function SearchPage() {
                 <span className="size-2 rounded-full bg-ok" /> {t("active")}
               </div>
             )}
-          </div>
+          </div>}
         </div>
       )}
     </div>

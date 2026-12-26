@@ -1,10 +1,12 @@
 "use client";
 
-import { Building2, FileSpreadsheet, LayoutGrid, LogOut, Users, UserSquare2 } from "lucide-react";
+import { Building2, FileSpreadsheet, LayoutGrid, KeyRound, Users, UserSquare2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { AgentsManager } from "@/components/dashboard/AgentsManager";
 import { BranchesManager } from "@/components/dashboard/BranchesManager";
 import { ClientsManager } from "@/components/dashboard/ClientsManager";
+import { MembersManager } from "@/components/dashboard/MembersManager";
+import { Gate } from "@/components/Gate";
 import dynamic from "next/dynamic";
 
 // xlsx is heavy — only load it when the Import tab opens.
@@ -12,16 +14,23 @@ const ImportPanel = dynamic(() => import("@/components/dashboard/ImportPanel").t
   loading: () => <div className="card h-64 animate-pulse" />,
 });
 import { Overview } from "@/components/dashboard/Overview";
-import { Rabbit, Toast } from "@/components/ui";
-import { firebaseEnabled } from "@/lib/firebase";
+import { Toast } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-const TABS = ["overview", "clients", "agents", "branches", "import"] as const;
+const TABS = ["overview", "clients", "agents", "branches", "members", "import"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function DashboardPage() {
+  return (
+    <Gate need="admin">
+      <Dashboard />
+    </Gate>
+  );
+}
+
+function Dashboard() {
   const { t } = useI18n();
   const store = useStore();
   const [tab, setTab] = useState<Tab>("overview");
@@ -35,6 +44,14 @@ export default function DashboardPage() {
     if (initial && TABS.includes(initial)) setTab(initial);
   }, []);
 
+  // Search without signing in reads a separate public copy: create it the first time an admin opens the dashboard.
+  const { repo } = store;
+  useEffect(() => {
+    (async () => {
+      if (await repo.publicOutOfDate()) await repo.syncPublic();
+    })().catch((e) => notify(`${t("publicSyncFailed")}: ${(e as Error).message}`));
+  }, [repo, notify, t]);
+
   const go = (next: string, f?: string) => {
     setFilter(f);
     setTab(next as Tab);
@@ -43,14 +60,12 @@ export default function DashboardPage() {
     window.history.replaceState(null, "", url);
   };
 
-  if (!store.authReady) return <div className="card h-96 animate-pulse" />;
-  if (!store.user) return <Login />;
-
   const tabs: { id: Tab; label: string; icon: typeof Users }[] = [
     { id: "overview", label: t("overview"), icon: LayoutGrid },
     { id: "clients", label: t("clients"), icon: UserSquare2 },
     { id: "agents", label: t("agents"), icon: Users },
     { id: "branches", label: t("branches"), icon: Building2 },
+    { id: "members", label: t("members"), icon: KeyRound },
     { id: "import", label: t("import"), icon: FileSpreadsheet },
   ];
 
@@ -60,13 +75,9 @@ export default function DashboardPage() {
         <div>
           <h1 className="text-3xl font-black">{t("navDashboard")}</h1>
           <p className="text-sm text-ink-3" dir="ltr">
-            {store.user.email}
+            {store.user?.email}
           </p>
         </div>
-        <button onClick={() => store.repo.signOut()} className="btn btn-ghost">
-          <LogOut className="size-4" />
-          {t("logout")}
-        </button>
       </div>
 
       <div className="scroll-thin -mx-4 overflow-x-auto px-4">
@@ -76,7 +87,7 @@ export default function DashboardPage() {
               key={x.id}
               onClick={() => go(x.id)}
               className={cn(
-                "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition",
+                "flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold transition",
                 tab === x.id ? "bg-jt text-white shadow-md shadow-jt/30" : "text-ink-2 hover:bg-bg",
               )}
             >
@@ -93,72 +104,10 @@ export default function DashboardPage() {
       {tab === "clients" && <ClientsManager key={filter ?? "all"} notify={notify} initialFilter={filter === "unassigned" ? "unassigned" : undefined} />}
       {tab === "agents" && <AgentsManager notify={notify} />}
       {tab === "branches" && <BranchesManager notify={notify} />}
+      {tab === "members" && <MembersManager notify={notify} />}
       {tab === "import" && <ImportPanel notify={notify} />}
 
       <Toast message={toast} onDone={() => setToast(null)} />
-    </div>
-  );
-}
-
-function Login() {
-  const { t } = useI18n();
-  const { repo } = useStore();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setErr("");
-    try {
-      await repo.signIn(email.trim(), password);
-    } catch (e) {
-      setErr((e as Error).message.replace("Firebase: ", ""));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="mx-auto grid max-w-4xl overflow-hidden rounded-[2rem] bg-surface shadow-[var(--shadow-lift)] md:grid-cols-2">
-      <div className="surface-glow relative hidden flex-col items-center justify-center gap-4 p-10 md:flex">
-        <Rabbit size={190} float />
-        <div className="text-center text-2xl font-black">{t("appName")}</div>
-      </div>
-      <form onSubmit={submit} className="space-y-4 p-8">
-        <div>
-          <h1 className="text-2xl font-black">{t("loginTitle")}</h1>
-          <p className="mt-1 text-sm text-ink-2">{t("loginBody")}</p>
-        </div>
-        <div>
-          <label className="label" htmlFor="email">
-            {t("email")}
-          </label>
-          <input id="email" type="email" dir="ltr" required autoComplete="username" className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div>
-          <label className="label" htmlFor="password">
-            {t("password")}
-          </label>
-          <input
-            id="password"
-            type="password"
-            dir="ltr"
-            required={firebaseEnabled}
-            autoComplete="current-password"
-            className="input"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
-        {err && <p className="rounded-xl bg-jt-50 p-2.5 text-sm font-semibold text-jt-700">{err}</p>}
-        <button disabled={busy} className="btn btn-primary w-full !py-3">
-          {t("login")}
-        </button>
-        {!firebaseEnabled && <p className="text-xs text-ink-3">{t("demoMode")}</p>}
-      </form>
     </div>
   );
 }

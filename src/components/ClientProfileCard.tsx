@@ -3,11 +3,13 @@
 import { motion } from "framer-motion";
 import { AlertTriangle, ArrowUpRight, Building2, Check, MapPin, Phone, ShieldCheck, UserX, Users } from "lucide-react";
 import Link from "next/link";
+import { hasRole } from "@/lib/access";
 import { useI18n } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
 import type { Agent, Client } from "@/lib/types";
 import { cn, resolveOwnership } from "@/lib/utils";
 import { AgentAvatar } from "./AgentAvatar";
+import { AgentLink } from "./AgentLink";
 import { CopyButton, Rabbit, StatusBadge } from "./ui";
 
 /** One step of the routing timeline (1 = account manager, 2 = support agent). */
@@ -35,9 +37,9 @@ function Step({ n, role, agent, current, last }: { n: number; role: string; agen
             <AgentAvatar agent={agent} size={40} />
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-extrabold uppercase tracking-wide text-ink-3">{role}</div>
-              <Link href={`/agents/${encodeURIComponent(agent.id)}`} className="block truncate text-sm font-extrabold hover:text-jt">
+              <AgentLink agentId={agent.id} className="block truncate text-sm font-extrabold [a&]:hover:text-jt">
                 {agent.name}
-              </Link>
+              </AgentLink>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1">
               <StatusBadge status={agent.status} />
@@ -135,14 +137,16 @@ export function ClientProfileCard({ client }: { client: Client }) {
                 </div>
               </div>
               <div className="flex shrink-0 gap-2">
-                <Link
-                  href={`/agents/${encodeURIComponent(cur.id)}`}
-                  className="btn btn-soft !rounded-full !p-3"
-                  title={t("viewProfile")}
-                  aria-label={t("viewProfile")}
-                >
-                  <ArrowUpRight className="size-5 rtl:-scale-x-100" />
-                </Link>
+                {hasRole(store.role, "member") && (
+                  <Link
+                    href={`/agents/${encodeURIComponent(cur.id)}`}
+                    className="btn btn-soft !rounded-full !p-3"
+                    title={t("viewProfile")}
+                    aria-label={t("viewProfile")}
+                  >
+                    <ArrowUpRight className="size-5 rtl:-scale-x-100" />
+                  </Link>
+                )}
                 {cur.phone && (
                   <a href={`tel:${cur.phone}`} className="btn btn-primary !rounded-full !p-3" title={t("callNow")} aria-label={t("callNow")}>
                     <Phone className="size-5" />
@@ -184,15 +188,15 @@ export function ClientProfileCard({ client }: { client: Client }) {
             </div>
             <div className="flex flex-wrap gap-2">
               {own.branchAgents.map((a) => (
-                <Link
+                <AgentLink
                   key={a.id}
-                  href={`/agents/${encodeURIComponent(a.id)}`}
-                  className="flex items-center gap-2 rounded-full bg-surface py-1 pe-3 ps-1 text-xs font-bold ring-1 ring-line hover:ring-jt/40"
+                  agentId={a.id}
+                  className="flex items-center gap-2 rounded-full bg-surface py-1 pe-3 ps-1 text-xs font-bold ring-1 ring-line [a&]:hover:ring-jt/40"
                 >
                   <AgentAvatar agent={a} size={26} showStatus={false} />
                   <span className="max-w-[140px] truncate">{a.name}</span>
                   <StatusBadge status={a.status} className="!px-1.5" />
-                </Link>
+                </AgentLink>
               ))}
             </div>
           </section>
