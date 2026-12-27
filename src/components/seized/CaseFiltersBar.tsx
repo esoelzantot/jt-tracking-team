@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowDownWideNarrow, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDownWideNarrow, Hourglass, Search, SlidersHorizontal, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMemo, useState } from "react";
 import { Picker } from "@/components/Picker";
 import { DELIVERY_BRANCHES, AGENCY_OF } from "@/lib/deliveryBranches";
 import { useI18n, type DictKey } from "@/lib/i18n";
-import { ASSIGNEE_ME, ASSIGNEE_NONE, CASE_STATUSES, NO_FILTERS, SCENARIOS, type CaseFilters, type SeizedCase } from "@/lib/seized";
+import { ASSIGNEE_ME, ASSIGNEE_NONE, CASE_STATUSES, isLateFilter, NO_FILTERS, PASSED, SCENARIOS, type CaseFilters, type SeizedCase, type StageFilter } from "@/lib/seized";
 import { cn, fmt } from "@/lib/utils";
 
 export type CaseSort = "urgent" | "newest";
@@ -28,8 +28,8 @@ export function CaseFiltersBar({
   sort: CaseSort;
   onSort: (s: CaseSort) => void;
   cases: SeizedCase[];
-  /** How many cases an option would show, with the other filters as they are. */
-  count: (key: Key, value: string | null) => number;
+  /** How many cases a change would show, with the other filters as they are. */
+  count: (patch: Partial<CaseFilters>) => number;
   isMember: boolean;
   /** Members have cases of their own; admins only hand them out. */
   canTake: boolean;
@@ -40,16 +40,24 @@ export function CaseFiltersBar({
   const names = useMemo(() => [...new Set(cases.map((c) => c.assigneeName).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b)), [cases]);
 
   const assigneeLabel = (v: string) => (v === ASSIGNEE_ME ? t("sz_mine") : v === ASSIGNEE_NONE ? t("sz_free") : v);
-  const n = (key: Key, v: string) => <span className="text-xs font-bold text-ink-2">{fmt(count(key, v), lang)}</span>;
+  const n = (key: Key, v: string) => <span className="text-xs font-bold text-ink-2">{fmt(count({ [key]: v }), lang)}</span>;
   const option = (key: Key, value: string, label: string) => ({ value, label, trailing: n(key, value) });
 
   const dayLabel = (s: string) => {
     const [y, m, d] = s.split("-").map(Number);
     return new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(y, m - 1, d));
   };
-  // Status has its own row, so it isn't repeated here.
+  // "Overdue" sits among the statuses as a tab of its own. Leaving that tab drops the lateness filter with it.
+  const lateTab = !filters.status && isLateFilter(filters.stage);
+  const tabs: { key: string; label: string; on: boolean; patch: Partial<CaseFilters>; late?: boolean }[] = [
+    { key: "all", label: t("filterAll"), on: !filters.status && !lateTab, patch: { status: null, ...(isLateFilter(filters.stage) && { stage: null }) } },
+    { key: "late", label: t("sz_late"), on: lateTab, patch: { status: null, stage: "late" }, late: true },
+    ...CASE_STATUSES.map((s) => ({ key: s, label: t(`sz_st_${s}`), on: filters.status === s, patch: { status: s, ...(lateTab && { stage: null }) } })),
+  ];
+  const passed = PASSED.find((p) => p === filters.stage) ?? null;
+  // The tabs and the time picker show their own value, so it isn't repeated here.
   const chips = [
-    filters.stage && { key: "stage", label: t(`sz_stage_${filters.stage}`) },
+    (filters.stage === "day1" || filters.stage === "closed" || (filters.stage === "late" && !lateTab)) && { key: "stage", label: t(`sz_stage_${filters.stage}`) },
     filters.agency && { key: "agency", label: filters.agency },
     filters.branch && { key: "branch", label: filters.branch },
     filters.scenario && { key: "scenario", label: t(`sz_scn_${filters.scenario}`) },
@@ -155,21 +163,34 @@ export function CaseFiltersBar({
         )}
       </AnimatePresence>
 
-      <div className="scroll-thin -mx-4 flex gap-2 overflow-x-auto px-4 py-1" role="group" aria-label={t("status")}>
-        {([null, ...CASE_STATUSES] as const).map((s) => {
-          const on = filters.status === s;
-          return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="scroll-thin -mx-4 flex min-w-0 gap-2 overflow-x-auto px-4 py-1 max-lg:basis-[calc(100%+2rem)] lg:flex-1" role="group" aria-label={t("status")}>
+          {tabs.map(({ key, label, on, patch, late }) => (
             <button
-              key={s ?? "all"}
+              key={key}
               aria-pressed={on}
-              onClick={() => set({ status: s })}
-              className={cn("btn shrink-0 !rounded-full !py-1.5 text-sm", on ? "btn-primary" : "bg-surface text-ink-2 ring-1 ring-line hover:text-ink")}
+              onClick={() => set(patch)}
+              className={cn(
+                "btn shrink-0 !rounded-full !py-1.5 text-sm",
+                on ? "btn-primary" : late ? "bg-surface text-jt-700 ring-1 ring-jt/50 hover:bg-jt-50" : "bg-surface text-ink-2 ring-1 ring-line hover:text-ink",
+              )}
             >
-              {s ? t(`sz_st_${s}`) : t("filterAll")}
-              <span className={cn("text-xs", on ? "text-white" : "text-ink-2")}>{fmt(count("status", s), lang)}</span>
+              {label}
+              <span className={cn("text-xs", on ? "text-white" : late ? "text-jt-700" : "text-ink-2")}>{fmt(count(patch), lang)}</span>
             </button>
-          );
-        })}
+          ))}
+        </div>
+        <div className="w-60 max-lg:w-full max-lg:sm:w-60">
+          <Picker
+            value={passed}
+            onChange={(v) => set({ stage: v as StageFilter | null })}
+            options={PASSED.map((p) => ({ ...option("stage", p, t(`sz_passed_${p}`)), leading: <Hourglass className={cn("size-4", isLateFilter(p) ? "text-jt" : "text-ink-3")} /> }))}
+            placeholder={t("sz_passed")}
+            noneLabel={t("sz_any")}
+            ariaLabel={t("sz_passed")}
+            size="sm"
+          />
+        </div>
       </div>
 
       {chips.length > 0 && (

@@ -75,6 +75,18 @@ describe("filters", () => {
     expect(run({ status: "solved", branch: "GI-Haram BR" })).toBe("");
     expect(run({ status: "solved", branch: "GI-Haram BR" }, "status")).toBe("b");
   });
+  it("filters open cases by the working days that have passed", () => {
+    const shown = (now: number, status: SeizedCase["status"] = "pending") =>
+      (["day1", "day2", "day3", "late", "passed3", "passed4"] as const).filter((stage) =>
+        caseMatcher({ ...NO_FILTERS, stage }, { uid: null, now, shipperName: () => undefined })(make({ status, closedAt: status === "solved" ? at(24) : null })),
+      );
+    expect(shown(at(20, 12))).toEqual(["day1"]);
+    expect(shown(at(21, 12))).toEqual(["day2"]);
+    expect(shown(at(22, 12))).toEqual(["day3"]);
+    expect(shown(at(23, 12))).toEqual(["late", "passed3"]);
+    expect(shown(at(24, 12))).toEqual(["late", "passed4"]);
+    expect(shown(at(24, 12), "solved")).toEqual([]);
+  });
   it("puts the oldest open case first and closed ones last", () => {
     expect([...cases].reverse().sort(byUrgency).map((c) => c.id).join("")).toBe("abc");
   });

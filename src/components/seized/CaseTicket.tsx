@@ -32,7 +32,7 @@ export function CaseTicket({
   const slaLabel = useSlaLabel();
   const when = useWhen();
   return (
-    <li className={cn("ticket card grid min-w-0 grid-rows-[auto_1fr] transition-shadow hover:shadow-[var(--shadow-lift)] md:grid-cols-[8.5rem_minmax(0,1fr)] md:grid-rows-none", mine && "border-jt/40")}>
+    <li className={cn("ticket card grid min-w-0 grid-rows-[auto_1fr] transition-shadow hover:shadow-[var(--shadow-lift)] md:grid-cols-[8.5rem_minmax(0,1fr)] md:grid-rows-none", sla.stage === "late" ? "ticket-late" : mine && "border-ink/40")}>
       <div className="ticket-stub flex items-center justify-between gap-2 px-3.5 py-2.5 md:flex-col md:items-stretch md:justify-center">
         <span className={cn("text-sm font-extrabold leading-snug", sla.stage === "late" ? "text-jt-700" : "text-ink")}>{slaLabel(sla)}</span>
         <DayBars sla={sla} className="w-24 md:w-full" />

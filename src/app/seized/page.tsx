@@ -131,9 +131,9 @@ export default function SeizedPage() {
   // Counting an option means testing every case, so do it only once per set of filters.
   const count = useMemo(() => {
     const cache = new Map<string, number>();
-    return (key: Exclude<keyof CaseFilters, "q">, value: string | null) => {
-      const id = `${key}:${value}`;
-      if (!cache.has(id)) cache.set(id, all.filter(caseMatcher({ ...filters, [key]: value }, ctx)).length);
+    return (patch: Partial<CaseFilters>) => {
+      const id = JSON.stringify(patch);
+      if (!cache.has(id)) cache.set(id, all.filter(caseMatcher({ ...filters, ...patch }, ctx)).length);
       return cache.get(id)!;
     };
   }, [all, filters, ctx]);
