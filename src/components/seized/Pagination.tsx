@@ -7,7 +7,6 @@ import { cn, fmt } from "@/lib/utils";
 
 export function Pagination({ page, pages, onPage }: { page: number; pages: number; onPage: (n: number) => void }) {
   const { t, lang, dir } = useI18n();
-  if (pages < 2) return null;
   const [Prev, Next] = dir === "rtl" ? [ChevronRight, ChevronLeft] : [ChevronLeft, ChevronRight];
   const step = "btn bg-surface !px-3 text-ink-2 ring-1 ring-line hover:text-ink";
   return (

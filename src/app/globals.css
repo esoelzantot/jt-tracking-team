@@ -216,7 +216,7 @@ body {
   .ticket::after {
     content: "";
     position: absolute;
-    inset-inline-start: calc(13rem - 0.625rem);
+    inset-inline-start: calc(8.5rem - 0.625rem);
     width: 1.125rem;
     height: 0.625rem;
     background: var(--bg);

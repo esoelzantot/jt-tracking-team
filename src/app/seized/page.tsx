@@ -198,7 +198,7 @@ export default function SeizedPage() {
                 {pages > 1 && `${t("sz_showing")} ${fmt(start + 1, lang)} - ${fmt(Math.min(start + PER_PAGE, list.length), lang)} ${t("sz_of")} `}
                 {fmt(list.length, lang)} {t("sz_cases")}
               </p>
-              <ul className="space-y-3">
+              <ul className="grid gap-3 lg:grid-cols-2">
                 {list.slice(start, start + PER_PAGE).map((c) => (
                   <CaseTicket
                     key={c.id}
@@ -211,7 +211,7 @@ export default function SeizedPage() {
                     onTake={role === "member" && !c.assigneeName ? () => take(c) : undefined}
                     assign={
                       role === "admin" && !c.assigneeName ? (
-                        <AssignPicker candidates={candidates} assigneeName={null} onAssign={(to) => assign(c, to)} busy={busy} className="w-full" />
+                        <AssignPicker candidates={candidates} assigneeName={null} onAssign={(to) => assign(c, to)} busy={busy} size="sm" className="w-full" />
                       ) : undefined
                     }
                   />

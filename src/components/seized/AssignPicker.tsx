@@ -19,6 +19,7 @@ export function AssignPicker({
   assigneeName,
   onAssign,
   busy,
+  size,
   className,
 }: {
   /** null while the members are loading. */
@@ -27,6 +28,7 @@ export function AssignPicker({
   assigneeName: string | null;
   onAssign: (to: Assignee) => void;
   busy: boolean;
+  size?: "sm" | "md";
   className?: string;
 }) {
   const { t, lang } = useI18n();
@@ -49,6 +51,7 @@ export function AssignPicker({
       placeholder={assigneeName ?? t("sz_assign_to")}
       searchPlaceholder={t("sz_find_member")}
       ariaLabel={t("sz_assign_to")}
+      size={size}
       disabled={busy || !candidates}
       className={className}
     />
