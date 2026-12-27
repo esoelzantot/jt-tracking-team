@@ -62,12 +62,12 @@ export function CasesSkeleton() {
         </div>
       </div>
       <div className="space-y-4">
-        <Bone className="my-1 h-3 w-24" />
-        <div className="space-y-3">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="ticket card grid md:grid-cols-[13rem_1fr]">
-              <div className="ticket-stub flex items-center justify-between gap-3 px-4 py-3 md:flex-col md:items-stretch md:justify-center md:py-4">
-                <Bone className="h-4 w-24" />
+        <Bone className="mb-5 mt-1 h-3 w-24" />
+        <div className="grid gap-3 lg:grid-cols-2">
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+            <div key={i} className="ticket card grid min-w-0 grid-rows-[auto_1fr] md:grid-cols-[8.5rem_minmax(0,1fr)] md:grid-rows-none">
+              <div className="ticket-stub flex items-center justify-between gap-2 px-3.5 py-2.5 md:flex-col md:items-stretch md:justify-center">
+                <Bone className="my-0.5 h-4 w-20" />
                 <span className="flex w-24 gap-1 md:w-full">
                   {[0, 1, 2].map((d) => (
                     <span key={d} className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
@@ -75,25 +75,30 @@ export function CasesSkeleton() {
                     </span>
                   ))}
                 </span>
-                <Bone className="hidden h-3 w-20 md:block" />
+                <Bone className="hidden h-3 w-16 md:block" />
               </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
-                <div className="flex-1 basis-72 space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <Bone className="h-6 w-40" />
-                    <Bone className="h-5 w-20 rounded-full" />
-                  </div>
-                  <Bone className="h-4 w-52 max-w-full" />
-                  <div className="flex gap-4">
-                    <Bone className="h-3.5 w-20" />
-                    <Bone className="h-3.5 w-24" />
-                    <Bone className="h-3.5 w-20" />
-                  </div>
+              <div className="min-w-0 px-3.5 py-3">
+                <div className="flex h-6 items-center justify-between">
+                  <Bone className="h-5 w-32" />
+                  <Bone className="h-5 w-20 rounded-full" />
                 </div>
-                <Bone className="h-10 w-20 rounded-[0.85rem] bg-jt-50" />
+                <Bone className="mt-1 h-3.5 w-44 max-w-full" />
+                <div className="mt-2 flex gap-3">
+                  <Bone className="h-3 w-20" />
+                  <Bone className="h-3 w-16" />
+                </div>
+                <div className="flex items-center justify-between pt-2.5">
+                  <Bone className="h-3 w-24" />
+                  <Bone className="h-8 w-16 rounded-[0.85rem] bg-jt-50" />
+                </div>
               </div>
             </div>
           ))}
+        </div>
+        <div className="flex justify-center gap-1.5 pt-2">
+          <Bone className="h-10 w-20 rounded-[0.85rem] bg-surface ring-1 ring-inset ring-line" />
+          <Bone className="size-10 rounded-[0.85rem] bg-jt" />
+          <Bone className="h-10 w-20 rounded-[0.85rem] bg-surface ring-1 ring-inset ring-line" />
         </div>
       </div>
     </LoadingArea>
