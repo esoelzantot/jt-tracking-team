@@ -55,10 +55,13 @@ export function CasesSkeleton() {
           <Bone className="h-12 w-28 rounded-2xl border border-line bg-surface" />
           <Bone className="h-12 w-52 rounded-2xl border border-line bg-surface max-sm:flex-1" />
         </div>
-        <div className="flex gap-2 overflow-hidden py-1">
-          {["w-20", "w-24", "w-40", "w-36", "w-24", "w-28"].map((w, i) => (
-            <Bone key={i} className={cn("h-8 shrink-0 rounded-full", w, i ? "bg-surface ring-1 ring-inset ring-line" : "bg-jt")} />
-          ))}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex min-w-0 gap-2 overflow-hidden py-1 max-lg:basis-full lg:flex-1">
+            {["w-20", "w-24", "w-24", "w-40", "w-36", "w-24", "w-28"].map((w, i) => (
+              <Bone key={i} className={cn("h-8 shrink-0 rounded-full", w, i ? "bg-surface ring-1 ring-inset ring-line" : "bg-jt")} />
+            ))}
+          </div>
+          <Bone className="h-10 w-60 rounded-[0.85rem] bg-surface ring-1 ring-inset ring-line max-lg:w-full max-lg:sm:w-60" />
         </div>
       </div>
       <div className="space-y-4">

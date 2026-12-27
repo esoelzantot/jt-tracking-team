@@ -155,6 +155,13 @@ export function dueAt(from: number) {
 export const STAGES = ["day1", "day2", "day3", "late"] as const;
 export type Stage = (typeof STAGES)[number] | "closed";
 
+/** How long an open case has been waiting, in whole working days. The first two are stretches of the road; the others split "late". */
+export const PASSED = ["day2", "day3", "passed3", "passed4"] as const;
+export type StageFilter = Stage | (typeof PASSED)[number];
+export const isLateFilter = (s: StageFilter | null) => s === "late" || s === "passed3" || s === "passed4";
+const inStage = ({ stage, used }: Sla, wanted: StageFilter) =>
+  wanted === "passed3" ? stage === "late" && used < SLA_DAYS + 1 : wanted === "passed4" ? stage === "late" && used >= SLA_DAYS + 1 : stage === wanted;
+
 export interface Sla {
   stage: Stage;
   /** Working days used, until now or until the case was closed. */
@@ -173,7 +180,7 @@ export function slaOf(c: Pick<SeizedCase, "submittedAt" | "status" | "closedAt">
 
 export interface CaseFilters {
   q: string;
-  stage: Stage | null;
+  stage: StageFilter | null;
   status: CaseStatus | null;
   agency: string | null;
   branch: string | null;
@@ -233,7 +240,7 @@ export function caseMatcher(f: CaseFilters, ctx: FilterContext, skip?: keyof Cas
     if (assignee === ASSIGNEE_NONE ? c.assigneeName : assignee === ASSIGNEE_ME ? !ctx.uid || c.assigneeId !== ctx.uid : assignee && c.assigneeName !== assignee)
       return false;
     if (team && (c.contracted == null ? "unset" : c.contracted ? "kaccount" : "complaints") !== team) return false;
-    if (stage && slaOf(c, ctx.now).stage !== stage) return false;
+    if (stage && !inStage(slaOf(c, ctx.now), stage)) return false;
     if (!q) return true;
     return [
       c.waybill, c.secondWaybill, c.shipperAccount, c.shipperName, ctx.shipperName(c.shipperAccount), c.branch, c.agency,

@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Rabbit } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import { cn, fmt, hashString } from "@/lib/utils";
-import { STAGES, type SeizedCase, type Stage } from "@/lib/seized";
+import { STAGES, type SeizedCase, type Stage, type StageFilter } from "@/lib/seized";
 
 export interface Parcel {
   c: SeizedCase;
@@ -19,7 +19,7 @@ const MAX_DOTS = 34; // more than this and the overdue parcels run into the rabb
  * The three working days drawn as a road. Every open case is a parcel, placed by how much of its time
  * has passed; past the finish line it's overdue. Each stretch is also a filter.
  */
-export function Road({ parcels, stage, onStage }: { parcels: Parcel[]; stage: Stage | null; onStage: (s: Stage | null) => void }) {
+export function Road({ parcels, stage, onStage }: { parcels: Parcel[]; stage: StageFilter | null; onStage: (s: Stage | null) => void }) {
   const { t, lang } = useI18n();
   return (
     <div role="group" aria-label={t("sz_road")} className="relative grid grid-cols-3 gap-y-3 md:grid-cols-[1fr_1fr_1fr_1.25fr]">
