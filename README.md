@@ -11,7 +11,7 @@ account manager, the support agent who covers them, and the pickup branch stats.
 - **Agents** directory with generated avatars (male / female / hijab), branches, clients and workload.
 - **Branches** list with volume, customers and agents.
 - **Taken by force** (`/seized`): shipments a customer took from the courier by force. Branches register them without
-  signing in, members take a case and work on it, and a three-working-day road shows what is due and what is overdue.
+  signing in, members take a case and work on it, admins assign cases to members, and a three-working-day road shows what is due and what is overdue.
 - **Dashboard** (admins only): members and their access, overview, clients / agents / branches CRUD, bulk assign, Excel import and export.
 - **Roles**: search is open to everyone, agents and branches need a member account (see below).
 - Arabic (RTL) + English, mobile-first.
@@ -29,7 +29,7 @@ Without Firebase keys the app runs in **demo mode** (data is kept in the browser
 |---|---|---|
 | Viewer | anyone, not signed in | Search: client name, code and branch; agent name, ID and status. Registers seized shipments and sees the main facts of each case |
 | Member | signed in, with an active `members/{uid}` | Search with phones and notes, agents, branches. Takes free seized shipments and works on them |
-| Admin | signed in, with an `admins/{uid}` | Everything, and the dashboard |
+| Admin | signed in, with an `admins/{uid}` | Everything, and the dashboard. Assigns seized shipments to members, not to themselves |
 
 Firestore rules can't hide single fields, so viewers read separate copies (`public_clients`, `public_agents`,
 `public_branches`) holding only the fields listed in `src/lib/access.ts`. Every change made in the app updates both.

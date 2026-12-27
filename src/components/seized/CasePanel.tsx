@@ -6,6 +6,7 @@ import { Picker } from "@/components/Picker";
 import { CopyButton, Modal } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import {
+  type Assignee,
   CASE_STATUSES,
   cleanDigits,
   DEDUCTION_PARTIES,
@@ -18,10 +19,12 @@ import {
   type Sla,
 } from "@/lib/seized";
 import { cn, fmt } from "@/lib/utils";
+import { AssignPicker, type Candidate } from "./AssignPicker";
 import { CaseStatusBadge, DayBars, useSlaLabel, useWhen } from "./bits";
 
 interface Actions {
   take: () => Promise<boolean>;
+  assign: (to: Assignee) => Promise<boolean>;
   release: () => Promise<boolean>;
   save: (w: CaseWork) => Promise<boolean>;
   remove: () => Promise<boolean>;
@@ -33,6 +36,7 @@ export function CasePanel({
   shipper,
   access,
   mine,
+  candidates,
   busy,
   actions,
   onClose,
@@ -42,6 +46,7 @@ export function CasePanel({
   shipper?: string;
   access: "viewer" | "member" | "admin";
   mine: boolean;
+  candidates: Candidate[] | null;
   busy: boolean;
   actions: Actions;
   onClose: () => void;
@@ -83,6 +88,9 @@ export function CasePanel({
   const save = async () => {
     setTried(true);
     if (!invalid && (await actions.save(result))) onClose();
+  };
+  const assign = async (to: Assignee) => {
+    if (!dirty || window.confirm(t("sz_discard"))) await actions.assign(to);
   };
   const leave = async () => {
     if (!dirty || window.confirm(t("sz_discard"))) await actions.release();
@@ -133,7 +141,7 @@ export function CasePanel({
               {busy && <Loader2 className="size-4 animate-spin" />}
               {t("save")}
             </button>
-          ) : free && access !== "viewer" ? (
+          ) : free && access === "member" ? (
             <button onClick={actions.take} disabled={busy} className="btn btn-primary">
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Hand className="size-4" />}
               {t("sz_take")}
@@ -189,6 +197,12 @@ export function CasePanel({
         {access !== "viewer" && (
           <section className="border-t-2 border-dashed border-line pt-5">
             <h3 className="mb-3 text-lg font-extrabold">{t("sz_work")}</h3>
+            {access === "admin" && (
+              <div className="mb-4">
+                <span className="label">{t("sz_assign_to")}</span>
+                <AssignPicker candidates={candidates} assigneeId={c.assigneeId} assigneeName={c.assigneeName} onAssign={assign} busy={busy} />
+              </div>
+            )}
             {canEdit ? (
               <div className="grid gap-4 sm:grid-cols-2">
                 <fieldset className="sm:col-span-2">
@@ -262,7 +276,7 @@ export function CasePanel({
             ) : (
               <>
                 <p className="mb-3 rounded-xl bg-bg p-3 text-sm font-semibold text-ink-2">
-                  {free ? t("sz_take_first") : <><bdi>{c.assigneeName}</bdi> {t("sz_with_other")}</>}
+                  {free ? t(access === "admin" ? "sz_assign_first" : "sz_take_first") : <><bdi>{c.assigneeName}</bdi> {t("sz_with_other")}</>}
                 </p>
                 <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
                   {fact(t("sz_team"), t(c.contracted == null ? "sz_team_unset" : c.contracted ? "sz_team_kaccount" : "sz_team_complaints"))}

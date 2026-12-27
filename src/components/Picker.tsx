@@ -36,6 +36,7 @@ interface Props {
   ariaLabel?: string;
   /** Minimum popover width in px. */
   minWidth?: number;
+  disabled?: boolean;
 }
 
 const POP_MAX_H = 340;
@@ -53,6 +54,7 @@ export function Picker({
   size = "md",
   ariaLabel,
   minWidth = 260,
+  disabled,
 }: Props) {
   const { t } = useI18n();
   const id = useId();
@@ -155,6 +157,7 @@ export function Picker({
       <button
         ref={btnRef}
         type="button"
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={`${id}-list`}
@@ -168,7 +171,7 @@ export function Picker({
         }}
         className={cn(
           "group flex w-full items-center gap-2 rounded-[0.85rem] bg-surface text-start ring-1 ring-line transition",
-          "hover:ring-jt/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jt/50",
+          "hover:ring-jt/40 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jt/50",
           open && "ring-2 ring-jt/50 shadow-[0_0_0_4px_rgb(227_34_43/0.10)]",
           size === "sm" ? "min-h-10 px-2 py-1.5" : "min-h-11 px-2.5 py-2",
           className,

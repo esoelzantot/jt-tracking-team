@@ -14,6 +14,7 @@ export function CaseTicket({
   mine,
   onOpen,
   onTake,
+  assign,
   busy,
 }: {
   c: SeizedCase;
@@ -23,6 +24,8 @@ export function CaseTicket({
   onOpen: () => void;
   /** Set when this person can take the case. */
   onTake?: () => void;
+  /** Set when this person can give the case to someone. */
+  assign?: React.ReactNode;
   busy: boolean;
 }) {
   const { t } = useI18n();
@@ -63,7 +66,8 @@ export function CaseTicket({
             </span>
           </div>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className={cn("flex shrink-0 gap-2", !!assign && "w-full sm:w-auto")}>
+          {assign && <div className="min-w-0 flex-1 sm:w-52">{assign}</div>}
           {onTake && (
             <button onClick={onTake} disabled={busy} className="btn btn-primary">
               <Hand className="size-4" />

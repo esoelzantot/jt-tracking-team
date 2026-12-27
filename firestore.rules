@@ -40,7 +40,8 @@ service cloud.firestore {
 
     // Shipments taken from the courier by force. The document id is the waybill, so a shipment has one
     // case and the first registration wins. Branches register without signing in and read only the
-    // public copy; members take a free case and work on it. Both documents are written in one batch,
+    // public copy; members take a free case and work on it,
+    // and admins hand cases to members. Both documents are written in one batch,
     // and each one is refused unless it matches the other.
     // Keep the public fields in step with PUBLIC_CASE_FIELDS in src/lib/seized.ts.
     function publicCase(d) {
@@ -96,6 +97,15 @@ service cloud.firestore {
         && (d.assigneeName in [null, old.assigneeName]
           || d.assigneeName == get(/databases/$(database)/documents/members/$(request.auth.uid)).data.name);
     }
+    // An admin gives a case to any active member, but never to themselves. Leaving the assignee as it is stays allowed,
+    // so cases that belong to someone who has since left can still be worked on.
+    function assignedToMember(old, d) {
+      return (d.assigneeId == old.assigneeId && d.assigneeName == old.assigneeName)
+        || d.assigneeId == null
+        || (d.assigneeId != request.auth.uid
+          && get(/databases/$(database)/documents/members/$(d.assigneeId)).data.active == true
+          && get(/databases/$(database)/documents/members/$(d.assigneeId)).data.name == d.assigneeName);
+    }
     match /seized_shipments/{id} {
       function mirrored() {
         return getAfter(/databases/$(database)/documents/public_seized_shipments/$(id)).data == publicCase(request.resource.data);
@@ -103,7 +113,7 @@ service cloud.firestore {
       allow read: if isAdmin() || isMember();
       allow create: if newCase(id, request.resource.data) && mirrored();
       allow update: if caseWork(resource.data, request.resource.data) && mirrored()
-        && (isAdmin() || (isMember() && ownCase(resource.data, request.resource.data)));
+        && ((isAdmin() && assignedToMember(resource.data, request.resource.data)) || (isMember() && ownCase(resource.data, request.resource.data)));
       allow delete: if isAdmin();
     }
     match /public_seized_shipments/{id} {
