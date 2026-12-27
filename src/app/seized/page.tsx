@@ -2,6 +2,7 @@
 
 import { PackagePlus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AssignPicker, type Candidate } from "@/components/seized/AssignPicker";
 import { CaseFiltersBar, type CaseSort } from "@/components/seized/CaseFiltersBar";
 import { CasePanel } from "@/components/seized/CasePanel";
 import { CaseTicket } from "@/components/seized/CaseTicket";
@@ -12,9 +13,10 @@ import { CasesSkeleton, RoadSkeleton } from "@/components/seized/SeizedSkeleton"
 import { EmptyState, Toast } from "@/components/ui";
 import { hasRole } from "@/lib/access";
 import { useI18n } from "@/lib/i18n";
-import { byUrgency, caseMatcher, NO_FILTERS, slaOf, type CaseFilters, type SeizedCase } from "@/lib/seized";
+import { byUrgency, caseMatcher, isClosed, NO_FILTERS, slaOf, type Assignee, type CaseFilters, type SeizedCase } from "@/lib/seized";
 import { getSeizedRepo } from "@/lib/seizedRepo";
 import { useStore } from "@/lib/store";
+import type { Member } from "@/lib/types";
 import { fmt } from "@/lib/utils";
 
 const PER_PAGE = 10;
@@ -22,11 +24,12 @@ const FILTER_KEYS = Object.keys(NO_FILTERS) as (keyof CaseFilters)[];
 
 export default function SeizedPage() {
   const { t, lang } = useI18n();
-  const { role, user, authReady, clients } = useStore();
+  const { role, user, authReady, clients, repo: appRepo } = useStore();
   const repo = useMemo(() => getSeizedRepo(), []);
   const isMember = hasRole(role, "member");
 
   const [cases, setCases] = useState<SeizedCase[] | null>(null);
+  const [members, setMembers] = useState<Member[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [filters, setFilters] = useState<CaseFilters>(NO_FILTERS);
   const [chosenSort, setSort] = useState<CaseSort | null>(null);
@@ -48,6 +51,12 @@ export default function SeizedPage() {
     setFailed(false);
     return repo.subscribe(role, setCases, () => setFailed(true));
   }, [repo, role, authReady]);
+
+  // Only admins hand out cases, and only they may list the members.
+  useEffect(() => {
+    if (role !== "admin") return;
+    return appRepo.subscribeMembers(setMembers, () => setToast(t("sz_members_failed")));
+  }, [appRepo, role, t]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60_000);
@@ -109,6 +118,12 @@ export default function SeizedPage() {
     listRef.current?.focus({ preventScroll: true });
     listRef.current?.scrollIntoView({ block: "start" });
   };
+  const candidates = useMemo<Candidate[] | null>(() => {
+    if (!members) return null;
+    const load = new Map<string, number>();
+    for (const c of all) if (c.assigneeId && !isClosed(c.status)) load.set(c.assigneeId, (load.get(c.assigneeId) ?? 0) + 1);
+    return members.filter((m) => m.active && m.id !== user?.uid).map((m) => ({ uid: m.id, name: m.name, openCases: load.get(m.id) ?? 0 }));
+  }, [members, all, user]);
   const parcels = useMemo(
     () => all.filter(caseMatcher(filters, ctx, "stage")).map((c) => ({ c, ...slaOf(c, now) })),
     [all, filters, ctx, now],
@@ -136,7 +151,8 @@ export default function SeizedPage() {
       setBusy(false);
     }
   };
-  const take = (c: SeizedCase) => act(() => repo.assign(c, user), t("sz_taken"));
+  const take = (c: SeizedCase) => act(() => repo.assign(c, { uid: user!.uid, name: user!.name ?? "" }), t("sz_taken"));
+  const assign = (c: SeizedCase, to: Assignee) => act(() => repo.assign(c, to), `${t("sz_assigned")} ${to.name}`);
   const isMine = (c: SeizedCase) => !!user && c.assigneeId === user.uid;
   const open = all.find((c) => c.id === openId);
 
@@ -172,14 +188,14 @@ export default function SeizedPage() {
         />
       ) : (
         <>
-          <CaseFiltersBar filters={filters} set={set} sort={sort} onSort={setSort} cases={all} count={count} isMember={isMember} inputRef={inputRef} />
+          <CaseFiltersBar filters={filters} set={set} sort={sort} onSort={setSort} cases={all} count={count} isMember={isMember} canTake={role === "member"} inputRef={inputRef} />
           {list.length ? (
             <div ref={listRef} tabIndex={-1} className="scroll-mt-20 space-y-4 outline-none">
               <p className="text-sm font-bold text-ink-2" aria-live="polite">
                 {pages > 1 && `${t("sz_showing")} ${fmt(start + 1, lang)} - ${fmt(Math.min(start + PER_PAGE, list.length), lang)} ${t("sz_of")} `}
                 {fmt(list.length, lang)} {t("sz_cases")}
               </p>
-              <ul className="space-y-3">
+              <ul className="grid gap-3 lg:grid-cols-2">
                 {list.slice(start, start + PER_PAGE).map((c) => (
                   <CaseTicket
                     key={c.id}
@@ -189,7 +205,12 @@ export default function SeizedPage() {
                     mine={isMine(c)}
                     busy={busy}
                     onOpen={() => setOpenId(c.id)}
-                    onTake={isMember && !c.assigneeName ? () => take(c) : undefined}
+                    onTake={role === "member" && !c.assigneeName ? () => take(c) : undefined}
+                    assign={
+                      role === "admin" && !c.assigneeName ? (
+                        <AssignPicker candidates={candidates} assigneeName={null} onAssign={(to) => assign(c, to)} busy={busy} size="sm" className="w-full" />
+                      ) : undefined
+                    }
                   />
                 ))}
               </ul>
@@ -233,10 +254,12 @@ export default function SeizedPage() {
           shipper={shipperName(open.shipperAccount) ?? open.shipperName ?? undefined}
           access={role}
           mine={isMine(open)}
+          candidates={candidates}
           busy={busy}
           onClose={() => setOpenId(null)}
           actions={{
             take: () => take(open),
+            assign: (to) => assign(open, to),
             release: () => act(() => repo.assign(open, null), t("sz_given_up")),
             save: (w) => act(() => repo.save(open, w), t("saved")),
             remove: () => act(() => repo.remove(open.id), t("saved")),

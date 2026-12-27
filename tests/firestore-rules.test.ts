@@ -56,7 +56,7 @@ describe.skipIf(!emulator)("firestore.rules", () => {
     await seed("admins/admin", {});
     await seed("members/member", { active: { booleanValue: true }, name: { stringValue: "Aya" } });
     await seed("members/other", { active: { booleanValue: true }, name: { stringValue: "Omar" } });
-    await seed("members/stopped", { active: { booleanValue: false } });
+    await seed("members/stopped", { active: { booleanValue: false }, name: { stringValue: "Omar" } });
     for (const c of FULL) {
       await seed(`${c}/x`, { name: { stringValue: "x" } });
       await seed(`public_${c}/x`, { name: { stringValue: "x" } });
@@ -220,9 +220,17 @@ describe.skipIf(!emulator)("firestore.rules", () => {
       expect((await getDoc(doc(visitor, PUBLIC, wb(7)))).data()?.details).toBe("x");
     });
 
-    it("lets an admin free someone's case, and only an admin delete", async () => {
+    it("lets an admin hand cases to active members but not take them, and only an admin delete", async () => {
       await work(admin, wb(1), { assigneeId: null, assigneeName: null });
-      await take(admin, wb(1), "admin", "Admin");
+      await denied(take(admin, wb(1), "admin", "Admin"));
+      await denied(take(admin, wb(1), "stopped", "Omar"));
+      await denied(take(admin, wb(1), "nobody", "Omar"));
+      await denied(take(admin, wb(1), "member", "Omar"));
+      await take(admin, wb(1), "member", "Aya");
+      await work(member, wb(1), { status: "waiting_shipper" });
+      await take(admin, wb(1), "other", "Omar");
+      await work(admin, wb(1), { status: "waiting_customer" });
+      await denied(work(member, wb(1), { status: "pending" }));
       await denied(deleteDoc(doc(member, FULL_COL, wb(1))));
       const b = writeBatch(admin);
       for (const c of [FULL_COL, PUBLIC]) b.delete(doc(admin, c, wb(1)));

@@ -15,8 +15,7 @@ import {
 } from "firebase/firestore";
 import { hasRole, type Role } from "./access";
 import { firebaseEnabled, getFirebase } from "./firebase";
-import type { SessionUser } from "./repo";
-import { EMPTY_WORK, isClosed, pickPublic, type CaseWork, type NewSeizedCase, type SeizedCase } from "./seized";
+import { EMPTY_WORK, isClosed, pickPublic, type Assignee, type CaseWork, type NewSeizedCase, type SeizedCase } from "./seized";
 
 /** The shipment already has a case; the first registration is the one that counts. */
 export class DuplicateCaseError extends Error {}
@@ -26,8 +25,8 @@ export interface SeizedRepo {
   subscribe(role: Role, cb: (cases: SeizedCase[]) => void, onError: (e: Error) => void): () => void;
   /** Open to everyone, signed in or not. Throws DuplicateCaseError when the waybill is already there. */
   register(c: NewSeizedCase): Promise<void>;
-  /** Takes the case for this user, or gives it up. */
-  assign(c: SeizedCase, user: SessionUser | null): Promise<void>;
+  /** Gives the case to a member, or to nobody. Members can only take a free case themselves; admins choose any member. */
+  assign(c: SeizedCase, to: Assignee | null): Promise<void>;
   save(c: SeizedCase, work: CaseWork): Promise<void>;
   remove(id: string): Promise<void>;
 }
@@ -65,7 +64,7 @@ const newRecord = (c: NewSeizedCase, now: unknown) => ({
   assigneeName: null,
   closedAt: null,
 });
-const assignment = (user: SessionUser | null) => ({ assigneeId: user?.uid ?? null, assigneeName: user ? user.name ?? "Admin" : null });
+const assignment = (to: Assignee | null) => ({ assigneeId: to?.uid ?? null, assigneeName: to?.name ?? null });
 /** Closing stamps the time, reopening clears it, and moving between the two final results keeps it. */
 const closing = (c: SeizedCase, work: CaseWork, now: unknown) =>
   isClosed(work.status) === isClosed(c.status) ? {} : { closedAt: isClosed(work.status) ? now : null };
@@ -123,7 +122,7 @@ function firebaseSeized(): SeizedRepo {
         throw e;
       }
     },
-    assign: (c, user) => update(c, assignment(user)),
+    assign: (c, to) => update(c, assignment(to)),
     save: (c, work) => update(c, { ...work, ...closing(c, work, serverTimestamp()) }),
     async remove(id) {
       const batch = writeBatch(db);
@@ -162,7 +161,7 @@ function localSeized(): SeizedRepo {
       if (list.some((x) => x.id === c.waybill)) throw new DuplicateCaseError();
       write([...list, { ...newRecord(c, Date.now()), id: c.waybill } as SeizedCase]);
     },
-    assign: async (c, user) => patch(c.id, assignment(user)),
+    assign: async (c, to) => patch(c.id, assignment(to)),
     save: async (c, work) => patch(c.id, { ...work, ...closing(c, work, Date.now()) }),
     remove: async (id) => write(read().filter((c) => c.id !== id)),
   };

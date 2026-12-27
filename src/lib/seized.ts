@@ -71,6 +71,12 @@ export interface SeizedCase extends PublicSeizedCase, Partial<Omit<NewSeizedCase
   assigneeId?: string | null;
 }
 
+/** The person a case is given to. */
+export interface Assignee {
+  uid: string;
+  name: string;
+}
+
 export const PUBLIC_CASE_FIELDS = [
   "waybill",
   "secondWaybill",

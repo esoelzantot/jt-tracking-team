@@ -20,6 +20,7 @@ export function CaseFiltersBar({
   cases,
   count,
   isMember,
+  canTake,
   inputRef,
 }: {
   filters: CaseFilters;
@@ -30,6 +31,8 @@ export function CaseFiltersBar({
   /** How many cases an option would show, with the other filters as they are. */
   count: (key: Key, value: string | null) => number;
   isMember: boolean;
+  /** Members have cases of their own; admins only hand them out. */
+  canTake: boolean;
   inputRef: React.RefObject<HTMLInputElement | null>;
 }) {
   const { t, lang } = useI18n();
@@ -129,7 +132,7 @@ export function CaseFiltersBar({
               )}
               {picker("branch", "sz_branch", branches.map((b) => option("branch", b, b)))}
               {picker("scenario", "sz_scenario", SCENARIOS.map((s) => option("scenario", s, t(`sz_scn_${s}`))))}
-              {picker("assignee", "sz_assignee", [...(isMember ? [ASSIGNEE_ME] : []), ASSIGNEE_NONE, ...names].map((v) => option("assignee", v, assigneeLabel(v))))}
+              {picker("assignee", "sz_assignee", [...(canTake ? [ASSIGNEE_ME] : []), ASSIGNEE_NONE, ...names].map((v) => option("assignee", v, assigneeLabel(v))))}
               {isMember && picker("team", "sz_team", (["kaccount", "complaints", "unset"] as const).map((v) => option("team", v, t(`sz_team_${v}`))))}
               {(["from", "to"] as const).map((k) => (
                 <div key={k}>
