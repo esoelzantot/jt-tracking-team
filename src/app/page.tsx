@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Clock, Search, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { ClientProfileCard } from "@/components/ClientProfileCard";
+import { HeroCounters, SearchSkeleton } from "@/components/loading/PageSkeleton";
 import { NoShipperFound } from "@/components/NoShipperFound";
 import { NoDataState, Rabbit } from "@/components/ui";
 import { hasRole } from "@/lib/access";
@@ -103,7 +104,7 @@ export default function SearchPage() {
           <div className="max-w-2xl">
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white ring-1 ring-white/20">
               <span className="size-1.5 animate-pulse rounded-full bg-white" />
-              {t("appName")} · {store.clients.length ? `${fmt(store.clients.length, lang)} ${t("clients")}` : t("loading")}
+              {t("appName")} · {store.loading ? t("loading") : `${fmt(store.clients.length, lang)} ${t("clients")}`}
             </div>
             <h1 className="text-glow text-3xl font-black leading-tight sm:text-5xl">{t("tagline")}</h1>
 
@@ -135,7 +136,12 @@ export default function SearchPage() {
           <Rabbit size={170} float className="hidden md:block" />
         </div>
 
-        {store.clients.length > 0 && (
+        {store.loading && (
+          <div aria-hidden>
+            <HeroCounters className="mt-8" digits={[3, 2, 2]} />
+          </div>
+        )}
+        {!store.loading && hasData && (
           <div className="relative mt-8 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch rounded-2xl bg-white/10 py-5 ring-1 ring-white/15">
             {[
               { label: t("clients"), value: store.clients.length },
@@ -163,10 +169,7 @@ export default function SearchPage() {
       </section>
 
       {store.loading ? (
-        <div className="grid gap-4 md:grid-cols-[360px_1fr]">
-          <div className="card h-80 animate-pulse" />
-          <div className="card h-80 animate-pulse" />
-        </div>
+        <SearchSkeleton searching={!!q} recent={recent.length} isMember={isMember} />
       ) : !hasData ? (
         <NoDataState />
       ) : q && results.length === 0 ? (

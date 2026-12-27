@@ -34,7 +34,7 @@ export default function BranchesPage() {
       );
   }, [store.branches, q, area, sort]);
 
-  if (!store.loading && !store.branches.length) return <NoDataState />;
+  if (!store.branches.length) return <NoDataState />;
 
   return (
     <div className="space-y-5">

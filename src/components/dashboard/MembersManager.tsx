@@ -2,6 +2,7 @@
 
 import { KeyRound, Loader2, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
+import { MembersSkeleton } from "@/components/loading/PageSkeleton";
 import { EmptyState, Modal } from "@/components/ui";
 import { useI18n } from "@/lib/i18n";
 import type { NewMember } from "@/lib/repo";
@@ -92,7 +93,7 @@ export function MembersManager({ notify }: { notify: (m: string) => void }) {
         </div>
 
         {!members ? (
-          <div className="card h-40 animate-pulse" />
+          <MembersSkeleton />
         ) : !members.length ? (
           <EmptyState title={t("noMembers")} />
         ) : (

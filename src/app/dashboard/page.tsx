@@ -7,11 +7,12 @@ import { BranchesManager } from "@/components/dashboard/BranchesManager";
 import { ClientsManager } from "@/components/dashboard/ClientsManager";
 import { MembersManager } from "@/components/dashboard/MembersManager";
 import { Gate } from "@/components/Gate";
+import { ImportSkeleton } from "@/components/loading/PageSkeleton";
 import dynamic from "next/dynamic";
 
 // xlsx is heavy — only load it when the Import tab opens.
 const ImportPanel = dynamic(() => import("@/components/dashboard/ImportPanel").then((m) => m.ImportPanel), {
-  loading: () => <div className="card h-64 animate-pulse" />,
+  loading: () => <ImportSkeleton />,
 });
 import { Overview } from "@/components/dashboard/Overview";
 import { Toast } from "@/components/ui";

@@ -23,12 +23,14 @@ const Ctx = createContext<Store | null>(null);
 export function StoreProvider({ children }: { children: ReactNode }) {
   const repo = useMemo(() => getRepo(), []);
   const [data, setData] = useState<Dataset>({ clients: [], agents: [], branches: [] });
-  const [loading, setLoading] = useState(true);
+  /** Whose data we have. Signing in or out counts as loading again from that very moment. */
+  const [loadedFor, setLoadedFor] = useState<Role | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
   const role: Role = user?.role ?? "viewer";
+  const loading = !authReady || loadedFor !== role;
 
   useEffect(
     () =>
@@ -41,18 +43,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Wait for the role: it decides which copy of the data to read.
   useEffect(() => {
     if (!authReady) return;
-    setLoading(true);
+    setLoadedFor(null);
     setError(null);
     return repo.subscribe(
       role,
       (d) => {
         setData(d);
-        setLoading(false);
+        setLoadedFor(role);
       },
       (e) => {
         setData({ clients: [], agents: [], branches: [] });
         setError(e.message);
-        setLoading(false);
+        setLoadedFor(role);
       },
     );
   }, [repo, authReady, role]);

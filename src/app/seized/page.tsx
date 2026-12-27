@@ -8,6 +8,7 @@ import { CaseTicket } from "@/components/seized/CaseTicket";
 import { Pagination } from "@/components/seized/Pagination";
 import { RegisterForm } from "@/components/seized/RegisterForm";
 import { Road } from "@/components/seized/Road";
+import { CasesSkeleton, RoadSkeleton } from "@/components/seized/SeizedSkeleton";
 import { EmptyState, Toast } from "@/components/ui";
 import { hasRole } from "@/lib/access";
 import { useI18n } from "@/lib/i18n";
@@ -152,17 +153,13 @@ export default function SeizedPage() {
             {t("sz_register")}
           </button>
         </div>
-        <Road parcels={parcels} stage={filters.stage} onStage={(stage) => set({ stage })} />
+        {cases || failed ? <Road parcels={parcels} stage={filters.stage} onStage={(stage) => set({ stage })} /> : <RoadSkeleton />}
       </section>
 
       {failed ? (
         <EmptyState title={t("sz_load_failed")} body={t("sz_load_failed_body")} />
       ) : !cases ? (
-        <div className="space-y-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="card h-28 animate-pulse" />
-          ))}
-        </div>
+        <CasesSkeleton />
       ) : !all.length ? (
         <EmptyState
           title={t("sz_empty")}
