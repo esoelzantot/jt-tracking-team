@@ -24,7 +24,7 @@ export default function AgentsPage() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [store.agents, q, area]);
 
-  if (!store.loading && !store.agents.length) return <NoDataState />;
+  if (!store.agents.length) return <NoDataState />;
 
   return (
     <div className="space-y-5">

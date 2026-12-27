@@ -122,7 +122,6 @@ export default function AgentDetailPage() {
   const Back = dir === "rtl" ? ArrowRight : ArrowLeft;
   const Flow = dir === "rtl" ? ArrowLeft : ArrowRight;
 
-  if (store.loading) return <div className="card h-96 animate-pulse" />;
   if (!agent)
     return (
       <EmptyState

@@ -170,6 +170,13 @@ body {
   scrollbar-color: rgb(27 27 31 / 0.15) transparent;
 }
 
+/* Loading placeholder; here so that utilities can change its colour and shape */
+.bone {
+  display: block;
+  border-radius: 0.375rem;
+  background: var(--line);
+}
+
 } /* end @layer components */
 
 /* Latin codes/IDs stay LTR inside Arabic text */
@@ -238,4 +245,121 @@ body {
     border-inline-end: 0;
     border-bottom: 2px dashed var(--line);
   }
+}
+
+/* ---------------------------------------------------------------- Loading screens */
+/* --way is the reading direction: movement goes from the start of the line to its end. */
+:root { --way: 1; }
+[dir="rtl"] { --way: -1; }
+
+/* The scanner beam that passes over a whole loading page */
+.scan {
+  position: absolute;
+  inset: 0 -1rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 1.5rem calc(100% - 1.5rem), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 1.5rem calc(100% - 1.5rem), transparent);
+  overflow: hidden;
+  pointer-events: none;
+}
+.scan::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 100%;
+  background: linear-gradient(100deg, transparent 38%, rgb(255 255 255 / 0.6) 50%, transparent 62%);
+  transform: translateX(calc(-100% * var(--way)));
+  animation: scan 1.9s cubic-bezier(.4, 0, .4, 1) infinite;
+}
+@keyframes scan {
+  from { transform: translateX(calc(-70% * var(--way))); }
+  80%, to { transform: translateX(calc(70% * var(--way))); }
+}
+
+/* Digits rolling like a counter */
+.roll-window {
+  height: 1em;
+  line-height: 1;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 35% 65%, transparent);
+  mask-image: linear-gradient(transparent, #000 35% 65%, transparent);
+}
+.roll {
+  display: flex;
+  flex-direction: column;
+  height: max-content;
+  text-align: center;
+  animation: roll 1.5s linear infinite;
+}
+.roll > span {
+  height: 1em;
+  min-width: 0.6em;
+}
+@keyframes roll {
+  to { transform: translateY(calc(-100% * 10 / 11)); }
+}
+
+.load-fill {
+  transform-origin: left;
+  animation: load-fill 2.2s cubic-bezier(.5, 0, .2, 1) infinite alternate;
+}
+[dir="rtl"] .load-fill { transform-origin: right; }
+@keyframes load-fill {
+  from { transform: scaleX(0.12); }
+  to { transform: scaleX(1); }
+}
+
+.load-pop { animation: load-pop 1.9s ease-in-out infinite; }
+@keyframes load-pop {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-4px); }
+}
+
+/* A barcode coming out of the printer */
+.barcode {
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 5px, var(--ink) 5px 6px, transparent 6px 8px, var(--ink) 8px 11px, transparent 11px 13px);
+}
+.load-print { animation: load-print 2.4s ease-in-out infinite; }
+@keyframes load-print {
+  0% { clip-path: inset(0 100% 0 0); }
+  55%, 80% { clip-path: inset(0); opacity: 1; }
+  100% { clip-path: inset(0); opacity: 0; }
+}
+
+/* Parcels moving along the three days */
+.load-travel { animation: load-travel 4.5s linear infinite; }
+@keyframes load-travel {
+  from { transform: translateX(calc(-3% * var(--way))); }
+  to { transform: translateX(calc(100% * var(--way))); }
+}
+
+/* One SLA bar after the other */
+.load-day { animation: load-day-1 2.7s ease-out infinite; }
+.load-day-2 { animation-name: load-day-2; }
+.load-day-3 { animation-name: load-day-3; }
+@keyframes load-day-1 { 0% { transform: translateX(calc(-101% * var(--way))); } 20%, 88% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
+@keyframes load-day-2 { 0%, 25% { transform: translateX(calc(-101% * var(--way))); } 45%, 88% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
+@keyframes load-day-3 { 0%, 50% { transform: translateX(calc(-101% * var(--way))); } 70%, 88% { transform: none; opacity: 1; } 100% { transform: none; opacity: 0; } }
+
+/* The rabbit bringing the data. It waits a moment, so a quick load doesn't flash it. */
+.courier { animation: courier-in 0.35s 0.5s ease-out backwards; }
+@keyframes courier-in {
+  from { opacity: 0; transform: translateY(16px); }
+}
+.courier-hop { animation: courier-hop 0.55s cubic-bezier(.3, 0, .7, 1) infinite alternate; }
+@keyframes courier-hop {
+  from { transform: translateY(0) rotate(-4deg); }
+  to { transform: translateY(-7px) rotate(4deg); }
+}
+.courier-road {
+  background: repeating-linear-gradient(90deg, var(--jt-red) 0 10px, transparent 10px 16px);
+  animation: courier-road 0.4s linear infinite;
+}
+@keyframes courier-road {
+  to { background-position-x: calc(-16px * var(--way)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roll, .load-fill, .load-pop, .load-print, .load-day, .courier-hop, .courier-road { animation: none; }
+  .scan, .load-travel { display: none; }
 }
